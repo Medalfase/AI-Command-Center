@@ -17,6 +17,7 @@ const SHOTS = [
   // Opens the dialog only; nothing is submitted, so the demo journal is untouched.
   { name: 'give-a-job-desktop', hash: 'mission', w: 1440, h: 900, mobile: false, js: "document.querySelector('.office-bot[data-bot=designer] .bot-hit').click(); setTimeout(() => document.querySelector('.give-job').click(), 300)" },
   { name: 'give-a-job-phone', hash: 'mission', w: 390, h: 844, mobile: true, js: "document.querySelector('.office-bot[data-bot=designer] .bot-hit').click(); setTimeout(() => document.querySelector('.give-job').click(), 300)" },
+  // Knowledge screenshots are taken by `npm run check:ui` from made-up vaults, never real ones.
   { name: 'kanban-desktop', hash: 'board', w: 1920, h: 1080, mobile: false },
   { name: 'inbox-desktop', hash: 'inbox', w: 1440, h: 900, mobile: false },
   { name: 'history-desktop', hash: 'history', w: 1440, h: 900, mobile: false },
@@ -30,7 +31,7 @@ const { send, close } = await launch();
 try {
   for (const s of SHOTS.filter((x) => !ONLY.length || ONLY.includes(x.name))) {
     await send('Emulation.setDeviceMetricsOverride', { width: s.w, height: s.h, deviceScaleFactor: 2, mobile: s.mobile });
-    await send('Page.navigate', { url: `${BASE}/#${s.hash}` });
+    await send('Page.navigate', { url: `${BASE}/${s.query ?? ''}#${s.hash}` });
     await sleep(800);
     await send('Runtime.evaluate', { expression: `localStorage.setItem('acc.theme', '${s.theme ?? 'dark'}'); localStorage.setItem('acc.mode', '${s.mode ?? 'lively'}'); location.reload();` });
     await sleep(4500);

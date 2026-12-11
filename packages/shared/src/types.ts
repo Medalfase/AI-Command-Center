@@ -169,6 +169,8 @@ interface EventPayloads {
   'system.resumed': Record<string, never>;
   /** Append-only correction: re-attributes earlier events without editing them. */
   'journal.annotated': { seqs: number[]; attributedTo: Actor; note: string };
+  /** The Founder connects, previews or revokes a read-only knowledge source (vault). */
+  'knowledge.access': { sourceId: string; sourceName: string; access: 'none' | 'preview' | 'read' };
 }
 
 export type EventType = keyof EventPayloads;
@@ -209,4 +211,6 @@ export interface State {
   spentUsd: number;
   /** Corrections from journal.annotated, keyed by the corrected event's seq. */
   annotations: Record<number, { attributedTo: Actor; note: string; bySeq: number }>;
+  /** Founder decisions about knowledge sources, by source id (latest wins). */
+  knowledgeAccess: Record<string, { access: 'none' | 'preview' | 'read'; at: string; by: Actor }>;
 }

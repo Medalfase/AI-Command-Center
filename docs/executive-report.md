@@ -1,7 +1,7 @@
 # Executive report: AI Command Center
 
 **For:** Executive Director (ChatGPT) and the Founder · **From:** Claude, Chief Developer · **Date:** 2026-12-10 (updated)
-**Milestone:** M0 (Phase 0 audit) + M1 (Phase 1 vertical slice) + accessibility and provider-research follow-ups + virtual office (game-style Mission Control) · **Branch:** `phase-0-1-foundation` (not merged)
+**Milestone:** M0 (Phase 0 audit) + M1 (Phase 1 vertical slice) + accessibility and provider-research follow-ups + virtual office (game-style Mission Control) + Phase 2 slice: read-only Knowledge screen · **Branches:** `phase-0-1-foundation` (PR 1), `phase-2-music-central-read` (PR 2, built on PR 1). Neither is merged.
 
 ## Summary
 
@@ -18,6 +18,8 @@ The Founder can:
 ![Virtual office](screenshots/office-desktop.png)
 
 Screenshots: `office-desktop`, `office-light-desktop`, `office-phone`, `give-a-job-desktop`, `give-a-job-phone`, `professional-mode-desktop`, `professional-mode-phone`, `kanban-desktop`, `kanban-phone`, `inbox-desktop`, `history-desktop` (all in `docs/screenshots/`).
+
+**New (Phase 2 slice): a read-only Knowledge screen** reads the five Obsidian vaults the Founder approved, without changing them. Music Central Intelligence has its own section: projects, decision queue and executive reports, each with file, branch and commit. Each other vault lists its notes. It warns honestly when a copy is not current. Screenshots `knowledge-desktop` and `knowledge-phone` use made-up vaults only.
 
 Nothing is connected to any AI provider, nothing ran unattended outside this Mac, and **$0 was spent**.
 
@@ -52,13 +54,18 @@ Nothing is connected to any AI provider, nothing ran unattended outside this Mac
 | Automated accessibility (axe-core 4.14) | Working | **VERIFIED**: 0 violations of any severity on the virtual office, professional mode, Board, Inbox and History, in both dark and light themes (10 combinations). The office first had 2 issue types (button names not matching visible text, heading order), both fixed. It found 4 issue types (light-theme contrast, missing ARIA role, unfocusable scroll region, heading order), all fixed. Full results in `docs/evidence/ui-checks.json`. |
 | Phase 0 audit of Music Central Intelligence ([doc](music-central-intelligence-audit.md)) | Done | VERIFIED for what was read at commit c89da0c. The recommendations are PROPOSAL. Nothing was written to that repository. Added at the Founder's request. |
 | Test actions never recorded as the Founder | Working | **VERIFIED** by 4 new tests and by `npm run check:ui`. The UI check now builds the app and runs its own server on a throwaway journal in a temp folder. That server records every command as `automated-check`, never as the Founder. The last run wrote 7 `automated-check` events and 0 Founder events. History and the activity stream label these AUTOMATED CHECK. |
+| Knowledge screen: 5 vaults, read-only ([ADR 0002](adr/0002-knowledge-sources.md)) | Working | **VERIFIED** by 18 tests on made-up vaults and by `npm run check:ui`: each vault is its own panel, Music Central first; nothing outside the allowed files is read (no `.git`, `.obsidian`, `node_modules`, `var/`, symlinks, code, secret-named files); vault files and `.git` are byte-for-byte unchanged after a read; a nested vault is listed once; a note with a secret-like value stops its whole vault; Revoke and Connect work by keyboard, are journaled, and revoking deletes the local index; axe 0 violations, dark and light. |
+| Knowledge on the real vaults | Read | Counts only. Music Central Intelligence: 11 projects, 3 executive reports, no `founder/DECISION_QUEUE.md` in this copy (shown as missing). Vault (Desktop): 48 notes. GitHub folder: 0 notes of its own (only the nested Auto-Mixing vault, listed separately). Music Transcriber: 22 notes. **Auto-Mixing Co-Pilot: stopped**, because 1 note has number runs shaped like payment card numbers. Nothing from it is shown or indexed; it needs a Founder look. The index is cached only in the git-ignored `data/` folder. |
+| Freshness of the copies | Warned | Music Central: on branch `ccr-5504c5a0-y443uk` at 217baaf (2026-12-05 local), not `main`; `main` is 24 commits ahead as of the last fetch (2026-12-10); 4 uncommitted changes. Music Transcriber: also on a side branch, with warnings shown. I did not update any copy. |
 | Office on a real phone, touch panning | Not run | **UNTESTED** on a device. Checked only in a 390 px emulated phone screenshot: the HUD fits, the scene pans sideways, and a "Who's where" list under it gives the same information as text. |
 | Screen-reader use (VoiceOver) | Not run | **UNTESTED.** axe covers labels and roles, but no one has listened with a screen reader. The task drawer was not separately axe-scanned. |
 | PWA install on a phone | Manifest present | **UNTESTED.** Not installed on a device, and the server is localhost-only on purpose. |
 
 ## Tests
 
-Command `npm test` (Node built-in test runner) last result: **45 passed, 0 failed**. They cover:
+Command `npm test` (Node built-in test runner) last result: **63 passed, 0 failed**. They cover:
+
+- knowledge sources (18): allowed files only, read-only snapshots, freshness warnings, secret stop, nested vaults, connect/preview/revoke journaled, local index removed on revoke
 
 - state machine transitions and atomic batches
 - journal persistence and replay after restart
@@ -128,5 +135,8 @@ The journal is append-only, so nothing was edited or deleted. Two correction eve
 1. **Try the virtual office and "Give a job"** (`npm run dev`, then http://localhost:5173) and say what to change. It is a first version.
 2. **Review and merge** the pull request for `phase-0-1-foundation`. I will not merge it myself.
 3. **Accept ADR 0001** (TypeScript + npm workspaces, local SQLite journal, Postgres and cloud deferred, virtual office as default view).
-4. **Start Phase 2?** Read-only discovery of GitHub and the Obsidian vaults above. Which vaults should it read: only Music-Central-Intel, or all five?
+4. **Phase 2 slice:** review and merge PR 2 (`phase-2-music-central-read`) after PR 1. Answered: all five vaults, read-only.
+   - **Auto-Mixing Co-Pilot is stopped:** the note `docs/rnd/M1-RnD-Report.md` has number runs that look like card numbers. Please check it in Obsidian. If it is harmless, say so and I will add a narrow, documented exception for that note.
+   - **Old copy:** your Music Central copy is 24 commits behind `main`. Updating it is your call; I will not pull or check out.
+   - **Accept ADR 0002** (knowledge sources).
 5. **Phase 3 direction (later, no action now):** with a personal Gemini Pro plan, my proposal for a first live pilot is Google, after re-checking its terms.

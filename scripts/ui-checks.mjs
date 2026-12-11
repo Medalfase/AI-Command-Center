@@ -13,17 +13,29 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { launch, sleep } from './cdp.mjs';
+import { makeVault, makeNotesVault } from '../packages/server/test/vault-fixture.ts';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const PORT = 8799;
 const BASE = `http://127.0.0.1:${PORT}`;
 execFileSync('npm', ['run', 'build'], { cwd: ROOT, stdio: 'ignore' });
 const dataDir = mkdtempSync(join(tmpdir(), 'acc-check-'));
+// The Knowledge screen reads a made-up vault, never a real one.
+const vault = makeVault();
+const notesVault = makeNotesVault();
+const leakyVault = makeNotesVault({ secret: 'key' });
+const fixtureDirs = [join(vault.root, '..'), join(notesVault.root, '..'), join(leakyVault.root, '..')];
+writeFileSync(join(dataDir, 'sources.json'), JSON.stringify([
+  { id: 'fixture-mci', name: 'Music Central (made-up fixture)', kind: 'mci', path: vault.root, access: 'read', officialBranch: 'main' },
+  { id: 'fixture-notes', name: 'Ideas vault (made-up fixture)', kind: 'notes', path: notesVault.root, access: 'read', officialBranch: 'main' },
+  { id: 'fixture-nested', name: 'Nested vault (made-up fixture)', kind: 'notes', path: notesVault.nested, access: 'read', officialBranch: 'main' },
+  { id: 'fixture-leaky', name: 'Leaky vault (made-up fixture)', kind: 'notes', path: leakyVault.root, access: 'read', officialBranch: 'main' },
+]));
 const server = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'packages/server/src/main.ts'], {
   cwd: ROOT, stdio: 'ignore',
-  env: { ...process.env, ACC_DB: join(dataDir, 'journal.db'), PORT: String(PORT), ACC_COMMAND_ACTOR: 'automated-check', ACC_TICK_MS: '250' },
+  env: { ...process.env, ACC_DB: join(dataDir, 'journal.db'), PORT: String(PORT), ACC_COMMAND_ACTOR: 'automated-check', ACC_TICK_MS: '250', ACC_KNOWLEDGE_CONFIG: join(dataDir, 'sources.json') },
 });
-const stopServer = () => { server.kill(); rmSync(dataDir, { recursive: true, force: true }); };
+const stopServer = () => { server.kill(); rmSync(dataDir, { recursive: true, force: true }); for (const d of fixtureDirs) rmSync(d, { recursive: true, force: true }); };
 for (let i = 0; i < 50; i++) { try { await fetch(`${BASE}/api/state`); break; } catch { await sleep(200); } }
 
 const require = createRequire(import.meta.url);
@@ -77,7 +89,7 @@ try {
   await go('mission');
   const skip = await tabTo('e => e.matches(".skip-link")', 2);
   check('Skip link is the first Tab stop', skip === 1);
-  for (const [hash, label] of [['board', 'Board'], ['inbox', 'Inbox'], ['history', 'History'], ['mission', 'Mission Control']]) {
+  for (const [hash, label] of [['board', 'Board'], ['inbox', 'Inbox'], ['history', 'History'], ['knowledge', 'Knowledge'], ['mission', 'Mission Control']]) {
     await go('mission', { settle: 1500 });
     const n = await tabTo(`e => e.matches('.sidebar a[href="#${hash}"]')`);
     if (n > 0) { await key('Enter', 'Enter', 13); await sleep(400); }
@@ -167,6 +179,39 @@ try {
   await key('Escape', 'Escape', 27); await sleep(200);
   await api('/api/commands', { type: 'resume_all' });
 
+  // Knowledge: read-only, honest about freshness, never shows var/ or files outside the vault.
+  await go('knowledge', { settle: 1500 });
+  const kn = await evaluate(`JSON.stringify({ warn: document.querySelector('.ks-warning')?.textContent ?? '', cards: document.querySelectorAll('.ks-project').length, ro: !!document.querySelector('.tag-readonly'), text: document.body.innerText })`).then(JSON.parse);
+  check('Knowledge: warns that the copy is behind main and not on the vault branch', /not current/.test(kn.warn) && /not on the vault’s branch “main”/.test(kn.warn) && /newer commit/.test(kn.warn), kn.warn.slice(0, 90));
+  check('Knowledge: shows the project cards, marked read-only, with nothing from var/ or outside', kn.cards === 3 && kn.ro && !/MUST NOT BE READ|SECRET OUTSIDE/.test(kn.text), `${kn.cards} cards`);
+  const kr = await tabTo(`e => e.classList.contains('ks-refresh')`, 40);
+  check('Knowledge: "Read again" reachable by keyboard', kr > 0);
+  const panels = await evaluate(`JSON.stringify([...document.querySelectorAll('.ks')].map(p => ({ h: p.querySelector('h2').textContent, notes: p.querySelectorAll('.ks-notes li').length, stopped: !!p.querySelector('.ks-stop'), text: p.innerText })))`).then(JSON.parse);
+  check('Knowledge: each vault is its own panel, Music Central first', panels.length === 4 && /Music Central/.test(panels[0].h), panels.map((p) => p.h).join(' / '));
+  const leaky = panels.find((p) => /Leaky/.test(p.h));
+  check('Knowledge: a vault with a secret-looking note is stopped and shows no notes', !!leaky && leaky.stopped && leaky.notes === 0 && !/sk-ant/.test(leaky.text));
+  const ideas = panels.find((p) => /Ideas/.test(p.h));
+  check('Knowledge: the nested vault is listed once', !!ideas && !/Inner note/.test(ideas.text) && /nested-vault/.test(ideas.text) && /Inner note/.test(panels.find((p) => /Nested/.test(p.h)).text));
+  // Revoke the Ideas vault with the keyboard, then connect it again.
+  const rv = await tabTo(`e => e.classList.contains('ks-revoke') && e.closest('.ks').querySelector('h2').textContent.includes('Ideas')`, 80);
+  if (rv > 0) { await key('Enter', 'Enter', 13); await sleep(900); }
+  const afterRevoke = await evaluate(`[...document.querySelectorAll('.ks')].find(p => p.querySelector('h2').textContent.includes('Ideas'))?.innerText ?? ''`);
+  const kev = (await api('/api/events?q=knowledge.access&limit=20')).events.filter((e) => e.type === 'knowledge.access');
+  check('Knowledge: revoke a vault by keyboard; it is journaled and its notes disappear', rv > 0 && /Not connected/i.test(afterRevoke) && !/Chord ideas/.test(afterRevoke) && kev.length === 1 && kev[0].actor === 'automated-check', `${kev.length} access events`);
+  const cn = await tabTo(`e => e.classList.contains('ks-connect') && e.closest('.ks').querySelector('h2').textContent.includes('Ideas')`, 80);
+  if (cn > 0) { await key('Enter', 'Enter', 13); await sleep(1200); }
+  check('Knowledge: connect it again by keyboard', cn > 0 && /Chord ideas/.test(await evaluate(`document.body.innerText`)));
+
+  // Screenshots of the Knowledge screen come from these made-up vaults only.
+  const shotsDir = fileURLToPath(new URL('../docs/screenshots/', import.meta.url));
+  for (const [name, w, h, mobile] of [['knowledge-desktop', 1440, 1400, false], ['knowledge-phone', 390, 844, true]]) {
+    await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 2, mobile });
+    await go('knowledge', { settle: 1500 });
+    const shot = await send('Page.captureScreenshot', { format: 'png' });
+    writeFileSync(join(shotsDir, `${name}.png`), Buffer.from(shot.data, 'base64'));
+  }
+  await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+
   // Board: open a card and move it without drag and drop. The simulation is paused
   // (a normal Founder action) so the engine cannot move the card during the check.
   const wasPaused = (await api('/api/state')).state.paused;
@@ -226,7 +271,7 @@ try {
   // Contrast is judged on settled UI: cards that arrive live fade in over 0.35 s, and axe
   // would otherwise measure them half-transparent. Reduced motion makes entry instant.
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
-  const views = ['mission', 'mission:professional', 'board', 'inbox', 'history'];
+  const views = ['mission', 'mission:professional', 'board', 'inbox', 'history', 'knowledge'];
   for (const theme of ['dark', 'light']) {
     for (const v of views) {
       const [hash, mode = 'lively'] = v.split(':');

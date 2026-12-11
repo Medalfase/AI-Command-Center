@@ -157,6 +157,10 @@ export function validate(state: State, e: EventDraft): string | null {
       }
       return null;
     }
+    case 'knowledge.access':
+      if (!isFounderControl(e.actor)) return 'Only the Founder can connect or revoke a knowledge source';
+      if (!['none', 'preview', 'read'].includes(e.payload.access)) return 'Unknown access level';
+      return null;
     case 'journal.annotated':
       if (e.actor !== 'system') return 'Only the system can append journal corrections';
       if (!e.payload.seqs.length || e.payload.seqs.some((n) => !Number.isInteger(n) || n < 1 || n > state.seq)) return 'Corrections must point at existing events';

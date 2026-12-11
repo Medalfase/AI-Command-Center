@@ -6,17 +6,19 @@ import { Board } from './Board.tsx';
 import { Inbox } from './Inbox.tsx';
 import { History } from './History.tsx';
 import { TaskDrawer } from './TaskDrawer.tsx';
+import { Knowledge } from './Knowledge.tsx';
 import { NewTaskDialog, type NewTaskPreset } from './NewTask.tsx';
 import { clock } from './ui.tsx';
-import { IconBoard, IconFocus, IconHistory, IconInbox, IconMission, IconMoon, IconPause, IconPlay, IconSparkle, IconSun } from './icons.tsx';
+import { IconBoard, IconFocus, IconHistory, IconInbox, IconMission, IconMoon, IconPause, IconPlay, IconSparkle, IconSun, IconBook } from './icons.tsx';
 
-export type View = 'mission' | 'board' | 'inbox' | 'history';
+export type View = 'mission' | 'board' | 'inbox' | 'history' | 'knowledge';
 
 const VIEWS: { id: View; label: string; Icon: typeof IconMission }[] = [
   { id: 'mission', label: 'Mission Control', Icon: IconMission },
   { id: 'board', label: 'Board', Icon: IconBoard },
   { id: 'inbox', label: 'Inbox', Icon: IconInbox },
   { id: 'history', label: 'History', Icon: IconHistory },
+  { id: 'knowledge', label: 'Knowledge', Icon: IconBook },
 ];
 
 const viewFromHash = (): View => {
@@ -108,6 +110,7 @@ export function App() {
           {view === 'board' && <Board state={state} command={command} toast={toast} openTask={setOpenTaskId} newTask={setNewTask} />}
           {view === 'inbox' && <Inbox state={state} command={command} toast={toast} openTask={setOpenTaskId} />}
           {view === 'history' && <History state={state} />}
+          {view === 'knowledge' && <Knowledge command={command} toast={toast} />}
         </main>
       </div>
 

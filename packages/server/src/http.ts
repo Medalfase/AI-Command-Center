@@ -6,10 +6,14 @@ import { extname, join, normalize } from 'node:path';
 import type { Store } from './store.ts';
 import { runCommand, type Command, type CommandActor } from './commands.ts';
 import type { SimulationEngine } from './engine.ts';
+import { dropCache, loadSources, readAll } from './knowledge.ts';
 
 const MIME: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png' };
 
-export function createApp(store: Store, engine: SimulationEngine | undefined, staticDir?: string, opts: { commandActor?: CommandActor } = {}) {
+export function createApp(store: Store, engine: SimulationEngine | undefined, staticDir?: string, opts: { commandActor?: CommandActor; knowledgeConfig?: string; knowledgeCache?: string } = {}) {
+  const sourceLookup = (id: string) => (opts.knowledgeConfig ? loadSources(opts.knowledgeConfig).find((s) => s.id === id) : undefined);
+  // Revoking or limiting a vault removes its local index straight away.
+  store.subscribe((e) => { if (e.type === 'knowledge.access' && e.payload.access !== 'read') dropCache(opts.knowledgeCache, e.payload.sourceId); });
   const commandActor = opts.commandActor ?? 'founder';
   const json = (res: ServerResponse, code: number, body: unknown) => {
     res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' });
@@ -50,10 +54,14 @@ export function createApp(store: Store, engine: SimulationEngine | undefined, st
         req.on('close', () => { unsub(); clearInterval(ping); });
         return;
       }
+      if (url.pathname === '/api/knowledge' && req.method === 'GET') {
+        // Read-only, on request. Nothing from a vault is journaled.
+        return json(res, 200, { sources: opts.knowledgeConfig ? readAll(opts.knowledgeConfig, { state: store.state, cacheDir: opts.knowledgeCache, refresh: url.searchParams.has('refresh') }) : [] });
+      }
       if (url.pathname === '/api/commands' && req.method === 'POST') {
         let cmd: Command;
         try { cmd = JSON.parse(await readBody(req)); } catch { return json(res, 400, { ok: false, error: 'Invalid JSON' }); }
-        const r = runCommand(store, cmd, commandActor);
+        const r = runCommand(store, cmd, commandActor, sourceLookup);
         return json(res, r.ok ? 200 : 409, r.ok ? { ok: true, seq: store.state.seq } : r);
       }
       if (url.pathname.startsWith('/api/')) return json(res, 404, { error: 'Not found' });

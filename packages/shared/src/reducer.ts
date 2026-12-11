@@ -22,6 +22,7 @@ export function initialState(): State {
     baseSpendCeilingUsd: 0,
     spentUsd: 0,
     annotations: {},
+    knowledgeAccess: {},
   };
 }
 
@@ -139,6 +140,8 @@ export function reduce(state: State, e: JournalEvent): State {
       for (const seq of e.payload.seqs) annotations[seq] = { attributedTo: e.payload.attributedTo, note: e.payload.note, bySeq: e.seq };
       return { ...s, annotations };
     }
+    case 'knowledge.access':
+      return { ...s, knowledgeAccess: { ...(s.knowledgeAccess ?? {}), [e.payload.sourceId]: { access: e.payload.access, at: e.ts, by: e.actor } } };
     default:
       return s;
   }
