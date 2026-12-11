@@ -30,7 +30,11 @@ const VIEWS: { id: View; label: string; Icon: typeof IconMission }[] = [
   { id: 'settings', label: 'Settings', Icon: IconGear },
 ];
 
+/** A link like #task=T-123ABC opens the Board with that task's drawer. */
+const taskFromHash = (): string | null => (location.hash.startsWith('#task=') ? decodeURIComponent(location.hash.slice(6)) : null);
+
 const viewFromHash = (): View => {
+  if (taskFromHash()) return 'board';
   const h = location.hash.slice(1) as View;
   return VIEWS.some((v) => v.id === h) ? h : 'mission';
 };
@@ -41,11 +45,11 @@ export function App() {
   const { state, recent, connection, command } = useCommandCenter();
   const { theme, setTheme, mode, setMode } = usePrefs();
   const [view, setView] = useState<View>(viewFromHash);
-  const [openTaskId, setOpenTaskId] = useState<string | null>(null);
+  const [openTaskId, setOpenTaskId] = useState<string | null>(taskFromHash);
   const [newTask, setNewTask] = useState<NewTaskPreset | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
 
-  useEffect(() => { const f = () => setView(viewFromHash()); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
+  useEffect(() => { const f = () => { setView(viewFromHash()); const t = taskFromHash(); if (t) setOpenTaskId(t); }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
   const go = useCallback((v: View) => { location.hash = v; setView(v); }, []);
   const toast = useCallback((msg: string, tone: 'error' | 'ok' = 'error') => {
     const id = Date.now() + Math.random();
