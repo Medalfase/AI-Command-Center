@@ -919,6 +919,7 @@ select { height: 38px; padding: 0 10px; border-radius: 10px; background: var(--s
   background: color-mix(in oklab, var(--warn) 12%, var(--surface)); border: 1px solid color-mix(in oklab, var(--warn) 40%, transparent); }
 .inbox-group { display: grid; gap: 8px; margin-bottom: 18px; }
 .inbox-group-head { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.inbox-real { border: 1px solid color-mix(in oklab, var(--info) 40%, transparent); border-radius: 12px; padding: 10px; }
 .inbox-group-head .count { margin-left: 0; }
 .bulk-reject { margin-bottom: 14px; }
 .bulk-confirm { padding: 12px 14px; border-radius: 12px; border: 1px solid color-mix(in oklab, var(--danger) 45%, transparent); background: color-mix(in oklab, var(--danger) 8%, var(--surface)); }

@@ -18,6 +18,9 @@ export function Inbox({ state, command, toast, openTask }: {
 }) {
   const all = state.approvalOrder.map((id) => state.approvals[id]);
   const pending = all.filter((a) => a.status === 'pending');
+  // Real requests (yours, or about a live AI) always come first, never buried under simulated ones.
+  const real = pending.filter((a) => a.source === 'live').reverse();
+  const simulated = pending.filter((a) => a.source !== 'live');
   const resolved = all.filter((a) => a.status !== 'pending').reverse().slice(0, 30);
   return (
     <div className="inbox">
@@ -28,8 +31,16 @@ export function Inbox({ state, command, toast, openTask }: {
       {pending.length === 0 ? (
         <div className="empty-state"><div className="empty-mark"><IconCheck width={28} height={28} /></div><h2>All clear</h2><p className="muted">No decisions are waiting for you.</p></div>
       ) : <>
+        {real.length > 0 && (
+          <section className="inbox-group inbox-real" aria-label={`Real requests: ${real.length} waiting`}>
+            <h2 className="inbox-group-head"><span className="tag tag-live">REAL</span>Needs you: real requests<span className="count">{real.length}</span></h2>
+            <ul className="approvals">
+              {real.map((a) => <ApprovalCard key={a.id} a={a} state={state} command={command} toast={toast} openTask={openTask} />)}
+            </ul>
+          </section>
+        )}
         <BulkReject state={state} command={command} toast={toast} />
-        {groups(state, pending).map((g) => <Group key={g.key} g={g} state={state} command={command} toast={toast} openTask={openTask} />)}
+        {groups(state, simulated).map((g) => <Group key={g.key} g={g} state={state} command={command} toast={toast} openTask={openTask} />)}
       </>}
       {resolved.length > 0 && (
         <section className="resolved">

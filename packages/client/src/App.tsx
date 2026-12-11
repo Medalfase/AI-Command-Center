@@ -11,6 +11,7 @@ import { Github } from './Github.tsx';
 import { Settings } from './Settings.tsx';
 import { Usage } from './Usage.tsx';
 import { Workplace } from './Workplace.tsx';
+import { useLiveInfo } from './Live.tsx';
 import { NewTaskDialog, type NewTaskPreset } from './NewTask.tsx';
 import { clock } from './ui.tsx';
 import { IconBoard, IconFocus, IconHistory, IconInbox, IconMission, IconMoon, IconPause, IconPlay, IconSparkle, IconSun, IconBook, IconGear, IconChat, IconGauge, IconBranch } from './icons.tsx';
@@ -52,6 +53,7 @@ export function App() {
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 3800);
   }, []);
 
+  const liveInfo = useLiveInfo(0);
   if (!state) {
     return (
       <div className="boot">
@@ -89,11 +91,15 @@ export function App() {
       <div className="main">
         <header className="topbar">
           <h1 className="topbar-title">{VIEWS.find((v) => v.id === view)!.label}</h1>
-          {simulated && (
+          {simulated && (liveInfo?.mode === 'antigravity' ? (
+            <span className="sim-badge" role="status" title="Gemini (live) is a real AI and runs only when you approve one session. Every other agent, message and animation here is simulated.">
+              <span className="sim-dot" />SIMULATION<span className="hide-sm">&nbsp;· plus 1 LIVE AI: Gemini, on your approval only</span>
+            </span>
+          ) : (
             <span className="sim-badge" role="status" title="No AI providers are connected. Every agent, message and animation here is simulated.">
               <span className="sim-dot" />SIMULATION<span className="hide-sm">&nbsp;· no AI providers connected</span>
             </span>
-          )}
+          ))}
           <span className="grow" />
           <button className="icon-btn" onClick={() => setMode(mode === 'lively' ? 'professional' : 'lively')} aria-pressed={mode === 'professional'}
             title={mode === 'lively' ? 'Switch to quiet professional mode' : 'Switch to lively mode'} aria-label="Professional mode">
