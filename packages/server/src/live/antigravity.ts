@@ -42,10 +42,28 @@ export const USAGE_ARGS = Object.freeze(['usage', '--json']);
 
 type Spawner = typeof spawn;
 
-/** Turns `agy usage --json` into a reading. The exact fields are TO VERIFY at install, so this reads them defensively. */
+interface UsageBucket { name?: string; remaining_fraction?: number; reset_time?: string }
+interface UsageGroup { name?: string; buckets?: UsageBucket[] }
+
+/**
+ * Turns `agy usage --json` into a reading. Shape seen with agy 1.5.29 (2026-12-11):
+ * command.data.groups[] → { name: "Gemini Models", buckets[] → { name, remaining_fraction 0..1, reset_time } }.
+ * Only the Gemini group counts. Any other shape falls back to a defensive read.
+ */
 export function parseUsage(raw: string): UsageReading {
   let j: unknown;
   try { j = JSON.parse(raw); } catch { return { status: 'unknown', summary: 'Usage could not be read' }; }
+  const groups = (j as { command?: { data?: { groups?: UsageGroup[] } } })?.command?.data?.groups;
+  const gemini = Array.isArray(groups) ? groups.find((g) => /gemini/i.test(g?.name ?? '')) : undefined;
+  const buckets = (gemini?.buckets ?? []).filter((b) => typeof b?.remaining_fraction === 'number' && Number.isFinite(b.remaining_fraction));
+  if (buckets.length) {
+    const low = buckets.reduce((a, b) => (b.remaining_fraction! < a.remaining_fraction! ? b : a));
+    const pct = Math.round(low.remaining_fraction! * 100);
+    const reset = low.reset_time && !Number.isNaN(Date.parse(low.reset_time)) ? `, ${low.name ?? 'limit'} resets ${new Date(low.reset_time).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' })}` : '';
+    return low.remaining_fraction! <= 0
+      ? { status: 'exhausted', summary: `Gemini quota used up${reset} (provider-reported)` }
+      : { status: 'reported', summary: `Gemini ${pct}% left${reset} (provider-reported)` };
+  }
   const nums: { key: string; value: number }[] = [];
   const walk = (v: unknown, key: string) => {
     if (typeof v === 'number' && Number.isFinite(v)) nums.push({ key: key.toLowerCase(), value: v });

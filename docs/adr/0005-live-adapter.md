@@ -22,5 +22,6 @@ The pilot plan picked Google's official Antigravity CLI (`agy`) on the Founder's
 
 - The adapter code is in `packages/server/src/live/` (`antigravity.ts`, `session.ts`, `privacy.ts`); rules in `packages/shared/src/live.ts` and the validator.
 - 17 tests in `packages/server/test/live.test.ts` prove the rules, including a run of the real adapter against a fake `agy` program. No test can reach Google.
-- **Known TO VERIFY at install:** the exact `agy usage --json` fields (parsed defensively; unknown shows as UNKNOWN), the tool-disabling flag, and a reported bug where `agy -p` prints nothing or hangs when its output is not a terminal (the adapter would then record "printed nothing" or a timeout, never a false success).
+- **Checked at install (2026-12-11, agy 1.5.29, read-only):** the Founder is signed in; `agy usage --json` works without a terminal and reports `command.data.groups[].buckets[].remaining_fraction` and `reset_time` (Gemini 100% of the 5-hour and weekly limits). The parser reads the Gemini group only. `useG1Credits` (Use AI Credits) is not set, so it is off (the default).
+- **Still TO VERIFY on the first approved run:** the tool-disabling flag, and a reported bug where `agy -p` prints nothing or hangs when its output is not a terminal (the adapter would then record "printed nothing" or a timeout, never a false success).
 - Turning it on is the Founder's step: install and sign in to `agy`, set AI Credit Overages to Never, then restart the server with `ACC_LIVE=antigravity`.
