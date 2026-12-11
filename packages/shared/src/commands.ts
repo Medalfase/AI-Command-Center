@@ -17,4 +17,5 @@ export type Command =
   | { type: 'update_task'; taskId: string; priority?: Priority; due?: string | null }
   | { type: 'add_evidence'; taskId: string; label: 'DOCUMENTED ONLY' | 'UNTESTED'; summary: string }
   | { type: 'set_agent_scope'; agentId: string; scope: AgentScope }
-  | { type: 'set_knowledge_access'; sourceId: string; access: 'none' | 'preview' | 'read' };
+  | { type: 'set_knowledge_access'; sourceId: string; access: 'none' | 'preview' | 'read' }
+  | { type: 'set_repo_access'; repo: string; access: 'none' | 'read' };

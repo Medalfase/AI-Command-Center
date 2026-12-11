@@ -25,3 +25,4 @@ export const IconBook = (p: SVGProps<SVGSVGElement>) => (<svg {...base(p)}><path
 export const IconGear = (p: SVGProps<SVGSVGElement>) => (<svg {...base(p)}><circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1" /></svg>);
 export const IconChat = (p: SVGProps<SVGSVGElement>) => (<svg {...base(p)}><path d="M4 5h16v11H9l-5 4z" /><path d="M8 9h8M8 12h5" /></svg>);
 export const IconGauge = (p: SVGProps<SVGSVGElement>) => (<svg {...base(p)}><path d="M4 18a8 8 0 1 1 16 0" /><path d="M12 18l4-6" /><path d="M4 18h16" /></svg>);
+export const IconBranch = (p: SVGProps<SVGSVGElement>) => (<svg {...base(p)}><circle cx="6" cy="5" r="2.2" /><circle cx="6" cy="19" r="2.2" /><circle cx="18" cy="8" r="2.2" /><path d="M6 7.2v9.6" /><path d="M18 10.2c0 4-6 3.3-11.2 6.8" /></svg>);

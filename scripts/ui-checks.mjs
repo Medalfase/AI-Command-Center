@@ -33,7 +33,7 @@ writeFileSync(join(dataDir, 'sources.json'), JSON.stringify([
 ]));
 const server = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'packages/server/src/main.ts'], {
   cwd: ROOT, stdio: 'ignore',
-  env: { ...process.env, ACC_DB: join(dataDir, 'journal.db'), PORT: String(PORT), ACC_COMMAND_ACTOR: 'automated-check', ACC_TICK_MS: '250', ACC_STALL_MS: '3000', ACC_STALL_CHANCE: '0.02', ACC_STALL_FOR_MS: '6000', ACC_KNOWLEDGE_CONFIG: join(dataDir, 'sources.json') },
+  env: { ...process.env, ACC_DB: join(dataDir, 'journal.db'), PORT: String(PORT), ACC_COMMAND_ACTOR: 'automated-check', ACC_TICK_MS: '250', ACC_STALL_MS: '3000', ACC_STALL_CHANCE: '0.02', ACC_STALL_FOR_MS: '6000', ACC_KNOWLEDGE_CONFIG: join(dataDir, 'sources.json'), ACC_GITHUB: 'fixture' },
 });
 const stopServer = () => { server.kill(); rmSync(dataDir, { recursive: true, force: true }); for (const d of fixtureDirs) rmSync(d, { recursive: true, force: true }); };
 for (let i = 0; i < 50; i++) { try { await fetch(`${BASE}/api/state`); break; } catch { await sleep(200); } }
@@ -89,7 +89,7 @@ try {
   await go('mission');
   const skip = await tabTo('e => e.matches(".skip-link")', 2);
   check('Skip link is the first Tab stop', skip === 1);
-  for (const [hash, label] of [['board', 'Board'], ['inbox', 'Inbox'], ['workplace', 'Workplace'], ['history', 'History'], ['knowledge', 'Knowledge'], ['usage', 'Usage & Operations'], ['settings', 'Settings'], ['mission', 'Mission Control']]) {
+  for (const [hash, label] of [['board', 'Board'], ['inbox', 'Inbox'], ['workplace', 'Workplace'], ['history', 'History'], ['knowledge', 'Knowledge'], ['github', 'GitHub'], ['usage', 'Usage & Operations'], ['settings', 'Settings'], ['mission', 'Mission Control']]) {
     await go('mission', { settle: 1500 });
     const n = await tabTo(`e => e.matches('.sidebar a[href="#${hash}"]')`);
     if (n > 0) { await key('Enter', 'Enter', 13); await sleep(400); }
@@ -120,6 +120,9 @@ try {
   // must notice and the office must show that bot stalled at the help desk.
   let stalledBot = null;
   for (let i = 0; i < 120 && !stalledBot; i++) {
+    // Agents stop starting work once the open approvals reach the cap, and an agent with no work
+    // cannot stall. Clear the simulated requests now and then so the team keeps working.
+    if (i % 16 === 0) await api('/api/commands', { type: 'reject_simulated_approvals', note: 'UI check: keep the team working so a stall can be seen' });
     stalledBot = await evaluate(`(() => { const b = document.querySelector('.office-bot[data-activity="stalled"]'); return b ? { zone: b.dataset.zone, label: b.querySelector('.bot-hit').getAttribute('aria-label') } : null })()`);
     if (!stalledBot) await sleep(500);
   }
@@ -220,6 +223,37 @@ try {
     writeFileSync(join(shotsDir, `${name}.png`), Buffer.from(shot.data, 'base64'));
   }
   await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+
+  // GitHub: read-only, made-up repositories only (ACC_GITHUB=fixture). Connect one by keyboard,
+  // see it LIVE in Projects, revoke it again. Every event is recorded as an automated check.
+  await go('github', { settle: 1500 });
+  const ghText = await evaluate('document.body.innerText');
+  check('GitHub: lists the repositories as a preview, marked read-only, none connected', /READ-ONLY/.test(ghText) && /No repository is connected yet/.test(ghText) && (await evaluate(`document.querySelectorAll('.gh-row').length`)) === 5);
+  const gc = await tabTo(`e => e.classList.contains('gh-connect') && e.getAttribute('aria-label').includes('command-center-demo')`, 80);
+  if (gc > 0) { await key('Enter', 'Enter', 13); await sleep(1500); }
+  const ghCard = await evaluate(`document.querySelector('.gh-card')?.innerText ?? ''`);
+  check('GitHub: connect a repository by keyboard; its real status shows, marked LIVE', gc > 0 && /LIVE/.test(ghCard) && /Checks passing/.test(ghCard) && /Add read-only GitHub panel/.test(ghCard), ghCard.slice(0, 60).replace(/\n/g, ' '));
+  const gc2 = await tabTo(`e => e.classList.contains('gh-connect') && e.getAttribute('aria-label').includes('beat-lab')`, 80);
+  if (gc2 > 0) { await key('Enter', 'Enter', 13); await sleep(1500); }
+  await go('mission', { settle: 2000, mode: 'professional' });
+  const projText = await evaluate(`document.querySelector('[aria-label=Projects]')?.innerText ?? ''`);
+  check('Projects: connected repositories show LIVE with their status, apart from the simulated demo projects', /LIVE/.test(projText) && /command-center-demo/.test(projText) && /Checks failing/.test(projText) && /SIMULATED/.test(projText));
+  const shotsDir0 = fileURLToPath(new URL('../docs/screenshots/', import.meta.url));
+  for (const [name, hash, w, h, mobile, mode] of [['github-desktop', 'github', 1440, 1200, false, 'lively'], ['github-phone', 'github', 390, 844, true, 'lively'], ['projects-live-desktop', 'mission', 1440, 1100, false, 'professional']]) {
+    await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 2, mobile });
+    await go(hash, { settle: 2000, mode });
+    if (hash === 'mission') await evaluate(`document.querySelector('[aria-label=Projects]').scrollIntoView({ block: 'center' })`);
+    await sleep(300);
+    const shot = await send('Page.captureScreenshot', { format: 'png' });
+    writeFileSync(join(shotsDir0, `${name}.png`), Buffer.from(shot.data, 'base64'));
+  }
+  await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  await go('github', { settle: 1500 });
+  const gr = await tabTo(`e => e.classList.contains('ks-revoke') && e.getAttribute('aria-label') === 'Revoke example-founder/beat-lab'`, 80);
+  if (gr > 0) { await key('Enter', 'Enter', 13); await sleep(1200); }
+  const gev = (await api('/api/events?type=github.repo_access&limit=20')).events;
+  check('GitHub: revoke by keyboard; every access change is journaled as an automated check with only the repository name',
+    gr > 0 && gev.length === 3 && gev.every((e) => e.actor === 'automated-check' && Object.keys(e.payload).sort().join() === 'access,repo') && (await evaluate(`document.querySelectorAll('.gh-card').length`)) === 1, `${gev.length} access events`);
 
   // Board: open a card and move it without drag and drop. The simulation is paused
   // (a normal Founder action) so the engine cannot move the card during the check.
@@ -355,7 +389,7 @@ try {
   // Contrast is judged on settled UI: cards that arrive live fade in over 0.35 s, and axe
   // would otherwise measure them half-transparent. Reduced motion makes entry instant.
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
-  const views = ['mission', 'mission:professional', 'board', 'inbox', 'workplace', 'history', 'knowledge', 'usage', 'settings'];
+  const views = ['mission', 'mission:professional', 'board', 'inbox', 'workplace', 'history', 'knowledge', 'github', 'usage', 'settings'];
   for (const theme of ['dark', 'light']) {
     for (const v of views) {
       const [hash, mode = 'lively'] = v.split(':');

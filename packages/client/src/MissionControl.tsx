@@ -8,6 +8,7 @@ import { ACTIVITY_LABEL, ActorTag, AgentName, SourceTag, STATUS_COLOR, timeAgo }
 import { IconAlert, IconArrow, IconCheck, IconX } from './icons.tsx';
 import type { Command, CommandResult } from './api.ts';
 import type { View } from './App.tsx';
+import { LiveRepoProjects } from './Github.tsx';
 
 interface Props {
   state: State;
@@ -79,6 +80,9 @@ export function MissionControl({ state, recent, mode, go, command, toast, openTa
           <section className="panel" aria-label="Projects">
             <header className="panel-head"><h2>Projects</h2></header>
             <div className="projects">
+              <div className="proj-group">GitHub · read-only</div>
+              <LiveRepoProjects state={state} go={go} />
+              <div className="proj-group">Demo projects <span className="tag tag-sim">SIMULATED</span></div>
               {state.projectOrder.map((id) => {
                 const p = state.projects[id];
                 const pt = tasks.filter((t) => t.projectId === id);

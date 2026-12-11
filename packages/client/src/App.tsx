@@ -7,14 +7,15 @@ import { Inbox } from './Inbox.tsx';
 import { History } from './History.tsx';
 import { TaskDrawer } from './TaskDrawer.tsx';
 import { Knowledge } from './Knowledge.tsx';
+import { Github } from './Github.tsx';
 import { Settings } from './Settings.tsx';
 import { Usage } from './Usage.tsx';
 import { Workplace } from './Workplace.tsx';
 import { NewTaskDialog, type NewTaskPreset } from './NewTask.tsx';
 import { clock } from './ui.tsx';
-import { IconBoard, IconFocus, IconHistory, IconInbox, IconMission, IconMoon, IconPause, IconPlay, IconSparkle, IconSun, IconBook, IconGear, IconChat, IconGauge } from './icons.tsx';
+import { IconBoard, IconFocus, IconHistory, IconInbox, IconMission, IconMoon, IconPause, IconPlay, IconSparkle, IconSun, IconBook, IconGear, IconChat, IconGauge, IconBranch } from './icons.tsx';
 
-export type View = 'mission' | 'board' | 'inbox' | 'workplace' | 'history' | 'knowledge' | 'usage' | 'settings';
+export type View = 'mission' | 'board' | 'inbox' | 'workplace' | 'history' | 'knowledge' | 'github' | 'usage' | 'settings';
 
 const VIEWS: { id: View; label: string; Icon: typeof IconMission }[] = [
   { id: 'mission', label: 'Mission Control', Icon: IconMission },
@@ -23,6 +24,7 @@ const VIEWS: { id: View; label: string; Icon: typeof IconMission }[] = [
   { id: 'workplace', label: 'Workplace', Icon: IconChat },
   { id: 'history', label: 'History', Icon: IconHistory },
   { id: 'knowledge', label: 'Knowledge', Icon: IconBook },
+  { id: 'github', label: 'GitHub', Icon: IconBranch },
   { id: 'usage', label: 'Usage & Operations', Icon: IconGauge },
   { id: 'settings', label: 'Settings', Icon: IconGear },
 ];
@@ -117,6 +119,7 @@ export function App() {
           {view === 'inbox' && <Inbox state={state} command={command} toast={toast} openTask={setOpenTaskId} />}
           {view === 'history' && <History state={state} />}
           {view === 'knowledge' && <Knowledge command={command} toast={toast} />}
+          {view === 'github' && <Github state={state} command={command} toast={toast} />}
           {view === 'workplace' && <Workplace state={state} openTask={setOpenTaskId} />}
           {view === 'usage' && <Usage state={state} />}
           {view === 'settings' && <Settings state={state} command={command} toast={toast} />}

@@ -220,6 +220,8 @@ interface EventPayloads {
   'journal.annotated': { seqs: number[]; attributedTo: Actor; note: string };
   /** The Founder connects, previews or revokes a read-only knowledge source (vault). */
   'knowledge.access': { sourceId: string; sourceName: string; access: 'none' | 'preview' | 'read' };
+  /** The Founder connects or revokes a GitHub repository (read-only). Only the name is journaled, never repository content. */
+  'github.repo_access': { repo: string; access: 'none' | 'read' };
 }
 
 export type EventType = keyof EventPayloads;
@@ -271,4 +273,6 @@ export interface State {
   annotations: Record<number, { attributedTo: Actor; note: string; bySeq: number }>;
   /** Founder decisions about knowledge sources, by source id (latest wins). */
   knowledgeAccess: Record<string, { access: 'none' | 'preview' | 'read'; at: string; by: Actor }>;
+  /** Founder decisions about GitHub repositories, by owner/name (latest wins). Missing = not connected. */
+  repoAccess: Record<string, { access: 'none' | 'read'; at: string; by: Actor }>;
 }

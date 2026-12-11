@@ -8,13 +8,17 @@ import { runCommand, type Command, type CommandActor } from './commands.ts';
 import type { SimulationEngine } from './engine.ts';
 import { dropCache, loadSources, readAll } from './knowledge.ts';
 import { listBackups, writeBackup } from './backup.ts';
+import type { GithubService } from './github.ts';
 
 const MIME: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png' };
 
-export function createApp(store: Store, engine: SimulationEngine | undefined, staticDir?: string, opts: { commandActor?: CommandActor; knowledgeConfig?: string; knowledgeCache?: string; backupDir?: string; stallMs?: number } = {}) {
+export function createApp(store: Store, engine: SimulationEngine | undefined, staticDir?: string, opts: { commandActor?: CommandActor; knowledgeConfig?: string; knowledgeCache?: string; backupDir?: string; stallMs?: number; github?: GithubService } = {}) {
   const sourceLookup = (id: string) => (opts.knowledgeConfig ? loadSources(opts.knowledgeConfig).find((s) => s.id === id) : undefined);
   // Revoking or limiting a vault removes its local index straight away.
   store.subscribe((e) => { if (e.type === 'knowledge.access' && e.payload.access !== 'read') dropCache(opts.knowledgeCache, e.payload.sourceId); });
+  // Revoking a repository removes its cached status straight away.
+  store.subscribe((e) => { if (e.type === 'github.repo_access' && e.payload.access !== 'read') opts.github?.drop(e.payload.repo); });
+  const repoLookup = (name: string) => opts.github?.isKnown(name) ?? false;
   const commandActor = opts.commandActor ?? 'founder';
   const json = (res: ServerResponse, code: number, body: unknown) => {
     res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' });
@@ -63,6 +67,16 @@ export function createApp(store: Store, engine: SimulationEngine | undefined, st
         // Read-only, on request. Nothing from a vault is journaled.
         return json(res, 200, { sources: opts.knowledgeConfig ? readAll(opts.knowledgeConfig, { state: store.state, cacheDir: opts.knowledgeCache, refresh: url.searchParams.has('refresh') }) : [] });
       }
+      if (url.pathname === '/api/github/repos' && req.method === 'GET') {
+        // Preview: the list GitHub shows for this sign-in. No repository is opened.
+        if (!opts.github) return json(res, 200, { account: { mode: 'off', problem: 'The GitHub link is turned off on this server.' }, repos: [] });
+        const [account, list] = await Promise.all([opts.github.account(), opts.github.repos(url.searchParams.has('refresh'))]);
+        return json(res, 200, { account, ...list });
+      }
+      if (url.pathname === '/api/github/status' && req.method === 'GET') {
+        // Read-only status of connected repositories only. Nothing from GitHub is journaled.
+        return json(res, 200, { mode: opts.github?.mode ?? 'off', repos: opts.github ? await opts.github.statuses(store.state, url.searchParams.has('refresh')) : [] });
+      }
       if (url.pathname === '/api/ops' && req.method === 'GET') {
         // Observed facts only: counts from the journal and what this server is doing.
         const backups = opts.backupDir ? listBackups(opts.backupDir) : [];
@@ -87,7 +101,7 @@ export function createApp(store: Store, engine: SimulationEngine | undefined, st
           const r = store.dispatch([{ type: 'backup.created', source: 'live', actor: commandActor, payload: { file: b.file, events: b.events, sha256: b.sha256 } }]);
           return json(res, r.ok ? 200 : 409, r.ok ? { ok: true, seq: store.state.seq, file: b.file } : r);
         }
-        const r = runCommand(store, cmd, commandActor, sourceLookup);
+        const r = runCommand(store, cmd, commandActor, sourceLookup, repoLookup);
         return json(res, r.ok ? 200 : 409, r.ok ? { ok: true, seq: store.state.seq } : r);
       }
       if (url.pathname.startsWith('/api/')) return json(res, 404, { error: 'Not found' });

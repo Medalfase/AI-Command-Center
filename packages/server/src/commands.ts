@@ -6,6 +6,7 @@ import type { AgentScope, Command, EventDraft, Priority, WorkKind } from '@acc/s
 export type { Command } from '@acc/shared';
 import { ASSIGNABLE, canTake, checkScope, TASK_STATUSES } from '@acc/shared';
 import type { DispatchResult, Store } from './store.ts';
+import { REPO_NAME } from './github.ts';
 
 
 const KINDS: WorkKind[] = ['code', 'research', 'design', 'plan', 'review'];
@@ -19,7 +20,10 @@ export type CommandActor = 'founder' | 'automated-check';
 /** Knowledge sources the server knows (from config/knowledge-sources.json), so commands can check ids. */
 export type SourceLookup = (id: string) => { name: string } | undefined;
 
-export function runCommand(store: Store, cmd: Command, actor: CommandActor = 'founder', sources?: SourceLookup): DispatchResult {
+/** True when the repository was in the list GitHub returned to this server. */
+export type RepoLookup = (fullName: string) => boolean;
+
+export function runCommand(store: Store, cmd: Command, actor: CommandActor = 'founder', sources?: SourceLookup, repos?: RepoLookup): DispatchResult {
   const s = store.state;
   switch (cmd?.type) {
     case 'move_task': {
@@ -163,6 +167,15 @@ export function runCommand(store: Store, cmd: Command, actor: CommandActor = 'fo
       if (!src) return fail('Unknown knowledge source');
       if (!['none', 'preview', 'read'].includes(cmd.access)) return fail('Unknown access level');
       return store.dispatch([{ type: 'knowledge.access', source: 'live', actor, payload: { sourceId: cmd.sourceId, sourceName: src.name, access: cmd.access } }]);
+    }
+    case 'set_repo_access': {
+      if (typeof cmd.repo !== 'string' || !REPO_NAME.test(cmd.repo)) return fail('Not a repository name');
+      if (!['none', 'read'].includes(cmd.access)) return fail('Unknown access level');
+      const current = s.repoAccess?.[cmd.repo]?.access ?? 'none';
+      if (current === cmd.access) return fail(cmd.access === 'read' ? 'Already connected' : 'Not connected');
+      // Revoking always works. Connecting needs the repository to be in the list GitHub returned.
+      if (cmd.access === 'read' && !repos?.(cmd.repo)) return fail('Unknown repository: list your repositories first, then connect one from the list');
+      return store.dispatch([{ type: 'github.repo_access', source: 'live', actor, payload: { repo: cmd.repo, access: cmd.access } }]);
     }
     default:
       return fail('Unknown command');

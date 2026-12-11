@@ -28,7 +28,7 @@ Status legend: ✅ done · 🟡 in progress · ⬜ not started. Every gate below
 
 ## M3 — Phase 2 persistent core and sources (needs approvals)
 - Role and permission engine, evidence records with artifact pointers, backup/export of the journal.
-- GitHub: discover repositories read-only with the existing `gh` sign-in, preview them, and connect each one only after Founder approval.
+- GitHub: discover repositories read-only with the existing `gh` sign-in, preview them, and connect each one only after Founder approval. **Done 2026-12-11** (ADR 0004).
 - Obsidian: a new Command Center vault. Read-only links to Music Central Intelligence once its location and rules are approved.
 
 ## M4 — Phase 3 controlled live pilot (needs approvals per session)

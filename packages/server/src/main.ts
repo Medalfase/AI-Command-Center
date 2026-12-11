@@ -7,6 +7,7 @@ import { seedIfEmpty, syncAgentProfiles } from './seed.ts';
 import { SimulationEngine } from './engine.ts';
 import { createApp } from './http.ts';
 import { Watchdog } from './watchdog.ts';
+import { GithubService } from './github.ts';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const dbPath = process.env.ACC_DB ?? `${root}data/journal.db`;
@@ -40,11 +41,15 @@ const knowledgeConfig = process.env.ACC_KNOWLEDGE_CONFIG ?? `${root}config/knowl
 // The local index of vault notes lives next to the journal, in the git-ignored data folder.
 const knowledgeCache = join(dirname(dbPath), 'knowledge-index');
 const backupDir = join(dirname(dbPath), 'backups');
-const server = createApp(store, engine, existsSync(dist) ? dist : undefined, { commandActor, knowledgeConfig, knowledgeCache, backupDir, stallMs: watchdog.stallMs });
+// GitHub, read-only: gh (the sign-in on this Mac), fixture (made-up repositories, for checks and screenshots) or off.
+const githubMode = (['gh', 'fixture', 'off'] as const).find((m) => m === process.env.ACC_GITHUB) ?? 'gh';
+const github = new GithubService({ mode: githubMode, cacheDir: join(dirname(dbPath), 'github-cache') });
+const server = createApp(store, engine, existsSync(dist) ? dist : undefined, { commandActor, knowledgeConfig, knowledgeCache, backupDir, stallMs: watchdog.stallMs, github });
 server.listen(port, host, () => {
   console.log(`AI Command Center API on http://${host}:${port}`);
   console.log(`journal ${dbPath}: ${journal.count()} events${seeded ? ' (seeded)' : ' (replayed)'}; paused=${store.state.paused}`);
   console.log('SIMULATION MODE: no AI providers are connected; all agent activity is simulated.');
+  console.log(`GitHub: ${githubMode === 'gh' ? 'read-only through the gh sign-in on this Mac' : githubMode === 'fixture' ? 'made-up repositories (fixture)' : 'off'}`);
   if (commandActor !== 'founder') console.log(`Commands on this server are recorded as "${commandActor}", not the Founder.`);
 });
 
