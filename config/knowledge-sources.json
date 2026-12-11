@@ -1,0 +1,47 @@
+[
+  {
+    "id": "music-central-intel",
+    "name": "Music Central Intelligence",
+    "kind": "mci",
+    "path": "~/Projects/Music-Central-Intel",
+    "access": "read",
+    "officialBranch": "main",
+    "approval": "Founder, 2026-12-11: \"yes the Command Center should read the vaults\" (read-only)."
+  },
+  {
+    "id": "desktop-vault",
+    "name": "Vault (Desktop)",
+    "kind": "notes",
+    "path": "~/Desktop/Vault",
+    "access": "read",
+    "officialBranch": "main",
+    "approval": "Founder, 2026-12-11: chose \"All five vaults\" (read-only)."
+  },
+  {
+    "id": "github-folder",
+    "name": "GitHub folder (Documents)",
+    "kind": "notes",
+    "path": "~/Documents/GitHub",
+    "access": "read",
+    "officialBranch": "main",
+    "approval": "Founder, 2026-12-11: chose \"All five vaults\" (read-only). Documentation notes only; nested vaults are listed separately."
+  },
+  {
+    "id": "auto-mixing-co-pilot",
+    "name": "Auto-Mixing Co-Pilot",
+    "kind": "notes",
+    "path": "~/Documents/GitHub/Auto-Mixing-Co-Pilot",
+    "access": "read",
+    "officialBranch": "main",
+    "approval": "Founder, 2026-12-11: chose \"All five vaults\" (read-only)."
+  },
+  {
+    "id": "music-transcriber",
+    "name": "Music Transcriber",
+    "kind": "notes",
+    "path": "~/Projects/Music-Transcriber",
+    "access": "read",
+    "officialBranch": "main",
+    "approval": "Founder, 2026-12-11: chose \"All five vaults\" (read-only)."
+  }
+]

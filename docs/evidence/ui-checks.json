@@ -1,9 +1,9 @@
 {
-  "ranAt": "2026-12-11T03:06:27.716Z",
+  "ranAt": "2026-12-11T03:21:36.489Z",
   "journal": "throwaway (temp folder, deleted after the run)",
   "commandActor": "automated-check",
   "reducedMotion": {
-    "runningAnimationsNormal": 17,
+    "runningAnimationsNormal": 14,
     "runningAnimationsReduced": 0,
     "mediaQueryMatched": true
   },
@@ -29,6 +29,11 @@
       "detail": "5 Tab presses"
     },
     {
+      "name": "Reach Knowledge by keyboard",
+      "ok": true,
+      "detail": "6 Tab presses"
+    },
+    {
       "name": "Reach Mission Control by keyboard",
       "ok": true,
       "detail": "2 Tab presses"
@@ -51,7 +56,7 @@
     {
       "name": "Office: open a bot's panel with the keyboard",
       "ok": true,
-      "detail": "21 Tab presses, panel shows \"ChatGPT (Atlas)\""
+      "detail": "22 Tab presses, panel shows \"ChatGPT (Atlas)\""
     },
     {
       "name": "Office: rooms are reachable by keyboard",
@@ -71,7 +76,7 @@
     {
       "name": "Office: give a bot a job with the keyboard (New task dialog, assignee preset)",
       "ok": true,
-      "detail": "T-9650E2 → designer, planned"
+      "detail": "T-BE6EE1 → designer, planned"
     },
     {
       "name": "New task is journaled as the check harness (the Founder in real use), source live",
@@ -89,9 +94,49 @@
       "detail": "→ researcher"
     },
     {
+      "name": "Knowledge: warns that the copy is behind main and not on the vault branch",
+      "ok": true,
+      "detail": "This copy is not current.This copy is on branch “side-branch”, not on the vault’s branch “"
+    },
+    {
+      "name": "Knowledge: shows the project cards, marked read-only, with nothing from var/ or outside",
+      "ok": true,
+      "detail": "3 cards"
+    },
+    {
+      "name": "Knowledge: \"Read again\" reachable by keyboard",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Knowledge: each vault is its own panel, Music Central first",
+      "ok": true,
+      "detail": "Music Central (made-up fixture) / Ideas vault (made-up fixture) / Nested vault (made-up fixture) / Leaky vault (made-up fixture)"
+    },
+    {
+      "name": "Knowledge: a vault with a secret-looking note is stopped and shows no notes",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Knowledge: the nested vault is listed once",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Knowledge: revoke a vault by keyboard; it is journaled and its notes disappear",
+      "ok": true,
+      "detail": "1 access events"
+    },
+    {
+      "name": "Knowledge: connect it again by keyboard",
+      "ok": true,
+      "detail": ""
+    },
+    {
       "name": "Board: reach a card by keyboard",
       "ok": true,
-      "detail": "15 Tab presses"
+      "detail": "14 Tab presses"
     },
     {
       "name": "Board: Enter opens the task with focus inside the dialog",
@@ -101,7 +146,7 @@
     {
       "name": "Board: move a card with the keyboard only",
       "ok": true,
-      "detail": "in_progress → planned"
+      "detail": "planned → backlog"
     },
     {
       "name": "Board: Escape closes the dialog and returns focus to the card",
@@ -111,12 +156,12 @@
     {
       "name": "Inbox: approve with the keyboard",
       "ok": true,
-      "detail": "4 → 3 pending"
+      "detail": "8 → 7 pending"
     },
     {
       "name": "History: search the journal by keyboard",
       "ok": true,
-      "detail": "35 rows"
+      "detail": "48 rows"
     },
     {
       "name": "Focused controls show a visible focus ring",
@@ -126,7 +171,7 @@
     {
       "name": "No event in the check journal is attributed to the Founder",
       "ok": true,
-      "detail": "17 events recorded as automated-check, 0 as Founder"
+      "detail": "19 events recorded as automated-check, 0 as Founder"
     }
   ],
   "axe": {
@@ -135,12 +180,14 @@
     "dark/board": [],
     "dark/inbox": [],
     "dark/history": [],
+    "dark/knowledge": [],
     "light/mission": [],
     "light/mission:professional": [],
     "light/board": [],
     "light/inbox": [],
-    "light/history": []
+    "light/history": [],
+    "light/knowledge": []
   },
   "founderEventsWritten": 0,
-  "automatedCheckEventsWritten": 17
+  "automatedCheckEventsWritten": 19
 }

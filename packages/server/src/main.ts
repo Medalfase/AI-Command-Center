@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
 import { Journal } from './journal.ts';
 import { Store } from './store.ts';
 import { seedIfEmpty, syncAgentProfiles } from './seed.ts';
@@ -25,7 +26,10 @@ const dist = `${root}packages/client/dist`;
 // ACC_COMMAND_ACTOR=automated-check is used by the UI test harness on a throwaway journal,
 // so nothing a test does is ever recorded as the Founder.
 const commandActor = process.env.ACC_COMMAND_ACTOR === 'automated-check' ? 'automated-check' : 'founder';
-const server = createApp(store, engine, existsSync(dist) ? dist : undefined, { commandActor });
+const knowledgeConfig = process.env.ACC_KNOWLEDGE_CONFIG ?? `${root}config/knowledge-sources.json`;
+// The local index of vault notes lives next to the journal, in the git-ignored data folder.
+const knowledgeCache = join(dirname(dbPath), 'knowledge-index');
+const server = createApp(store, engine, existsSync(dist) ? dist : undefined, { commandActor, knowledgeConfig, knowledgeCache });
 server.listen(port, host, () => {
   console.log(`AI Command Center API on http://${host}:${port}`);
   console.log(`journal ${dbPath}: ${journal.count()} events${seeded ? ' (seeded)' : ' (replayed)'}; paused=${store.state.paused}`);

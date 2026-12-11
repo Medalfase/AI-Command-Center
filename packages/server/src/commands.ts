@@ -14,7 +14,8 @@ export type Command =
   | { type: 'set_agent_enabled'; agentId: string; enabled: boolean }
   | { type: 'message_team'; text: string }
   | { type: 'create_task'; projectId: string; title: string; kind: WorkKind; priority: Priority; acceptance?: string; assignee?: string }
-  | { type: 'assign_task'; taskId: string; assignee: string };
+  | { type: 'assign_task'; taskId: string; assignee: string }
+  | { type: 'set_knowledge_access'; sourceId: string; access: 'none' | 'preview' | 'read' };
 
 const KINDS: WorkKind[] = ['code', 'research', 'design', 'plan', 'review'];
 const PRIORITIES: Priority[] = ['low', 'normal', 'high', 'urgent'];
@@ -24,7 +25,10 @@ const fail = (error: string): DispatchResult => ({ ok: false, error });
 /** `actor` is 'founder' for the real app; test harnesses run with 'automated-check' so they never act as the Founder. */
 export type CommandActor = 'founder' | 'automated-check';
 
-export function runCommand(store: Store, cmd: Command, actor: CommandActor = 'founder'): DispatchResult {
+/** Knowledge sources the server knows (from config/knowledge-sources.json), so commands can check ids. */
+export type SourceLookup = (id: string) => { name: string } | undefined;
+
+export function runCommand(store: Store, cmd: Command, actor: CommandActor = 'founder', sources?: SourceLookup): DispatchResult {
   const s = store.state;
   switch (cmd?.type) {
     case 'move_task': {
@@ -107,6 +111,12 @@ export function runCommand(store: Store, cmd: Command, actor: CommandActor = 'fo
       const drafts: EventDraft[] = [{ type: 'task.assigned', source: 'live', actor, payload: { taskId: task.id, assignee: cmd.assignee } }];
       if (task.status === 'backlog') drafts.push({ type: 'task.moved', source: 'live', actor, payload: { taskId: task.id, from: 'backlog', to: 'planned' } });
       return store.dispatch(drafts);
+    }
+    case 'set_knowledge_access': {
+      const src = sources?.(cmd.sourceId);
+      if (!src) return fail('Unknown knowledge source');
+      if (!['none', 'preview', 'read'].includes(cmd.access)) return fail('Unknown access level');
+      return store.dispatch([{ type: 'knowledge.access', source: 'live', actor, payload: { sourceId: cmd.sourceId, sourceName: src.name, access: cmd.access } }]);
     }
     default:
       return fail('Unknown command');

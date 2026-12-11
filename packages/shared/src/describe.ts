@@ -41,6 +41,7 @@ export function describeEvent(state: State, e: JournalEvent): string {
     case 'usage.recorded': return `${actorName(state, 'agent:' + e.payload.agentId)} used ${e.payload.requests} request · $${e.payload.costUsd.toFixed(2)}`;
     case 'system.paused': return `${who} paused all agents`;
     case 'system.resumed': return `${who} resumed agents`;
+    case 'knowledge.access': return `${who} ${e.payload.access === 'read' ? 'connected' : e.payload.access === 'preview' ? 'set to preview only' : 'revoked access to'} the vault “${e.payload.sourceName}” (read-only)`;
     case 'journal.annotated': return `Correction: ${e.payload.seqs.length} earlier event${e.payload.seqs.length === 1 ? '' : 's'} re-attributed to ${actorName(state, e.payload.attributedTo)}. ${e.payload.note}`;
   }
 }
