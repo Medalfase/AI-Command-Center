@@ -1,0 +1,10 @@
+[
+  { "projectId": "audio-tools", "title": "Spectrum analyzer color ramp", "kind": "design", "priority": "low", "requiresApproval": false },
+  { "projectId": "audio-tools", "title": "Latency budget write-up", "kind": "research", "priority": "normal", "requiresApproval": false },
+  { "projectId": "studio-site", "title": "Contact form validation", "kind": "code", "priority": "normal", "requiresApproval": true },
+  { "projectId": "studio-site", "title": "Image compression audit", "kind": "review", "priority": "low", "requiresApproval": false },
+  { "projectId": "command-center", "title": "Usage panel empty states", "kind": "design", "priority": "normal", "requiresApproval": false },
+  { "projectId": "command-center", "title": "Journal export to JSON", "kind": "code", "priority": "normal", "requiresApproval": true },
+  { "projectId": "audio-tools", "title": "MIDI mapping prototype", "kind": "code", "priority": "high", "requiresApproval": true },
+  { "projectId": "command-center", "title": "Review ADR 0001 open questions", "kind": "review", "priority": "normal", "requiresApproval": false }
+]

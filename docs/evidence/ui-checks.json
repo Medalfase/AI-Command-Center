@@ -1,0 +1,146 @@
+{
+  "ranAt": "2026-12-11T03:06:27.716Z",
+  "journal": "throwaway (temp folder, deleted after the run)",
+  "commandActor": "automated-check",
+  "reducedMotion": {
+    "runningAnimationsNormal": 17,
+    "runningAnimationsReduced": 0,
+    "mediaQueryMatched": true
+  },
+  "keyboard": [
+    {
+      "name": "Skip link is the first Tab stop",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Reach Board by keyboard",
+      "ok": true,
+      "detail": "3 Tab presses"
+    },
+    {
+      "name": "Reach Inbox by keyboard",
+      "ok": true,
+      "detail": "4 Tab presses"
+    },
+    {
+      "name": "Reach History by keyboard",
+      "ok": true,
+      "detail": "5 Tab presses"
+    },
+    {
+      "name": "Reach Mission Control by keyboard",
+      "ok": true,
+      "detail": "2 Tab presses"
+    },
+    {
+      "name": "Pause All reachable by keyboard",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Office: one bot per registered agent",
+      "ok": true,
+      "detail": "4 bots, 4 agents"
+    },
+    {
+      "name": "Office: name tags show the real AI name first, nickname second",
+      "ok": true,
+      "detail": "ChatGPT (Atlas) / Claude (Forge) / Gemini (Lumen) / Prism"
+    },
+    {
+      "name": "Office: open a bot's panel with the keyboard",
+      "ok": true,
+      "detail": "21 Tab presses, panel shows \"ChatGPT (Atlas)\""
+    },
+    {
+      "name": "Office: rooms are reachable by keyboard",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Office: the Founder's door opens the Inbox",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Office: Pause All freezes the bots",
+      "ok": true,
+      "detail": "0 office animations running while paused"
+    },
+    {
+      "name": "Office: give a bot a job with the keyboard (New task dialog, assignee preset)",
+      "ok": true,
+      "detail": "T-9650E2 → designer, planned"
+    },
+    {
+      "name": "New task is journaled as the check harness (the Founder in real use), source live",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Assign: an agent that can’t do the work is refused with a reason",
+      "ok": true,
+      "detail": "Prism can’t take research work: it does design and code."
+    },
+    {
+      "name": "Assign: give a task to a capable agent with the keyboard",
+      "ok": true,
+      "detail": "→ researcher"
+    },
+    {
+      "name": "Board: reach a card by keyboard",
+      "ok": true,
+      "detail": "15 Tab presses"
+    },
+    {
+      "name": "Board: Enter opens the task with focus inside the dialog",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Board: move a card with the keyboard only",
+      "ok": true,
+      "detail": "in_progress → planned"
+    },
+    {
+      "name": "Board: Escape closes the dialog and returns focus to the card",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Inbox: approve with the keyboard",
+      "ok": true,
+      "detail": "4 → 3 pending"
+    },
+    {
+      "name": "History: search the journal by keyboard",
+      "ok": true,
+      "detail": "35 rows"
+    },
+    {
+      "name": "Focused controls show a visible focus ring",
+      "ok": true,
+      "detail": "solid"
+    },
+    {
+      "name": "No event in the check journal is attributed to the Founder",
+      "ok": true,
+      "detail": "17 events recorded as automated-check, 0 as Founder"
+    }
+  ],
+  "axe": {
+    "dark/mission": [],
+    "dark/mission:professional": [],
+    "dark/board": [],
+    "dark/inbox": [],
+    "dark/history": [],
+    "light/mission": [],
+    "light/mission:professional": [],
+    "light/board": [],
+    "light/inbox": [],
+    "light/history": []
+  },
+  "founderEventsWritten": 0,
+  "automatedCheckEventsWritten": 17
+}

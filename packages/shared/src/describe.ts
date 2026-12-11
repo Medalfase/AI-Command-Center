@@ -1,0 +1,46 @@
+// Plain-language one-liners for events (activity stream and history).
+import type { Agent, JournalEvent, State } from './types.ts';
+import { STATUS_LABEL } from './types.ts';
+
+export function actorName(state: State, actor: string): string {
+  if (actor === 'founder') return 'Founder';
+  if (actor === 'automated-check') return 'Automated check';
+  if (actor === 'system') return 'System';
+  const id = actor.startsWith('agent:') ? actor.slice(6) : actor;
+  const a = state.agents[id];
+  return a ? agentFullName(a) : id;
+}
+
+/** Real name first, nickname second: "Claude (Forge)". Agents with no real counterpart keep their nickname. */
+export function agentFullName(a: Pick<Agent, 'name' | 'realName'>): string {
+  return a.realName ? `${a.realName} (${a.name})` : a.name;
+}
+
+/** Who really did it: a later journal.annotated correction overrides the recorded actor. */
+export function effectiveActor(state: State, e: JournalEvent): string {
+  return state.annotations?.[e.seq]?.attributedTo ?? e.actor;
+}
+
+export function describeEvent(state: State, e: JournalEvent): string {
+  const who = actorName(state, effectiveActor(state, e));
+  const task = (id: string) => state.tasks[id]?.title ?? id;
+  switch (e.type) {
+    case 'agent.registered': return `${agentFullName(e.payload.agent)} registered as ${e.payload.agent.roleLabel}`;
+    case 'agent.enabled': return `${actorName(state, 'agent:' + e.payload.agentId)} ${e.payload.enabled ? 'enabled' : 'disabled'} by ${who}`;
+    case 'agent.activity': return `${actorName(state, 'agent:' + e.payload.agentId)} is ${e.payload.activity}${e.payload.taskId ? ` · ${task(e.payload.taskId)}` : ''}`;
+    case 'project.created': return `Project “${e.payload.project.name}” created`;
+    case 'task.created': return `${who} created “${e.payload.task.title}”`;
+    case 'task.assigned': return `${who} assigned “${task(e.payload.taskId)}”${e.payload.assignee ? ` to ${actorName(state, 'agent:' + e.payload.assignee)}` : ''}${e.payload.reviewer ? ` · reviewer ${actorName(state, 'agent:' + e.payload.reviewer)}` : ''}`;
+    case 'task.moved': return `${who} moved “${task(e.payload.taskId)}” → ${STATUS_LABEL[e.payload.to]}${e.payload.reason ? ` (${e.payload.reason})` : ''}`;
+    case 'task.progress': return `“${task(e.payload.taskId)}” progress ${e.payload.progress}%`;
+    case 'evidence.added': return `${who} attached ${e.payload.evidence.label} evidence to “${task(e.payload.taskId)}”`;
+    case 'artifact.handoff': return `${who} handed ${e.payload.artifact} to ${actorName(state, 'agent:' + e.payload.to)}`;
+    case 'approval.requested': return `${who} requested approval: ${e.payload.approval.title}`;
+    case 'approval.resolved': return `${who} ${e.payload.decision} “${state.approvals[e.payload.approvalId]?.title ?? e.payload.approvalId}”`;
+    case 'message.sent': return `${who}: ${e.payload.message.text}`;
+    case 'usage.recorded': return `${actorName(state, 'agent:' + e.payload.agentId)} used ${e.payload.requests} request · $${e.payload.costUsd.toFixed(2)}`;
+    case 'system.paused': return `${who} paused all agents`;
+    case 'system.resumed': return `${who} resumed agents`;
+    case 'journal.annotated': return `Correction: ${e.payload.seqs.length} earlier event${e.payload.seqs.length === 1 ? '' : 's'} re-attributed to ${actorName(state, e.payload.attributedTo)}. ${e.payload.note}`;
+  }
+}

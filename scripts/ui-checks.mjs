@@ -1,0 +1,258 @@
+// Automated UI checks. They never touch the demo journal: the script builds the client,
+// starts its own server on a throwaway journal in a temp folder, and that server records
+// every command as "automated-check", never as the Founder. Checks:
+//   1. reduced motion: with prefers-reduced-motion emulated, no animation keeps running
+//   2. keyboard-only: reach every screen, every office bot/room/door, open a card, move it, approve, search
+//      (plus: Pause All freezes the office)
+//   3. accessibility: axe-core on every screen in dark and light themes
+// Exits non-zero when a check fails. Usage: npm run check:ui (no dev server needed)
+import { readFileSync, writeFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { spawn, execFileSync } from 'node:child_process';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { launch, sleep } from './cdp.mjs';
+
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
+const PORT = 8799;
+const BASE = `http://127.0.0.1:${PORT}`;
+execFileSync('npm', ['run', 'build'], { cwd: ROOT, stdio: 'ignore' });
+const dataDir = mkdtempSync(join(tmpdir(), 'acc-check-'));
+const server = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'packages/server/src/main.ts'], {
+  cwd: ROOT, stdio: 'ignore',
+  env: { ...process.env, ACC_DB: join(dataDir, 'journal.db'), PORT: String(PORT), ACC_COMMAND_ACTOR: 'automated-check', ACC_TICK_MS: '250' },
+});
+const stopServer = () => { server.kill(); rmSync(dataDir, { recursive: true, force: true }); };
+for (let i = 0; i < 50; i++) { try { await fetch(`${BASE}/api/state`); break; } catch { await sleep(200); } }
+
+const require = createRequire(import.meta.url);
+const AXE = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
+const results = { ranAt: new Date().toISOString(), journal: 'throwaway (temp folder, deleted after the run)', commandActor: 'automated-check', reducedMotion: {}, keyboard: [], axe: {} };
+let failed = false;
+const check = (name, ok, detail = '') => {
+  results.keyboard.push({ name, ok, detail });
+  console.log(`${ok ? '✔' : '✘'} ${name}${detail ? ` (${detail})` : ''}`);
+  if (!ok) failed = true;
+};
+
+const api = async (path, body) => (await fetch(`${BASE}${path}`, body ? { method: 'POST', body: JSON.stringify(body) } : undefined)).json();
+
+const b = await launch();
+const { send, evaluate, key } = b;
+const go = async (hash, { theme = 'dark', settle = 2500, mode = 'lively' } = {}) => {
+  await send('Page.navigate', { url: `${BASE}/#${hash}` });
+  await sleep(500);
+  await evaluate(`localStorage.setItem('acc.theme','${theme}'); localStorage.setItem('acc.mode','${mode}'); location.reload()`);
+  await sleep(settle);
+};
+const tab = (shift = false) => key('Tab', 'Tab', 9, shift ? 8 : 0);
+const focused = () => evaluate(`(() => { const e = document.activeElement; return e ? (e.getAttribute('aria-label') || e.textContent || e.tagName).trim().slice(0, 80) : '' })()`);
+/** Press Tab until the focused element matches, return how many presses (or -1). */
+const tabTo = async (pred, max = 80) => {
+  for (let i = 1; i <= max; i++) { await tab(); if (await evaluate(`(() => { const e = document.activeElement; return !!e && (${pred})(e) })()`)) return i; }
+  return -1;
+};
+
+try {
+  await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+
+  // ------------------------------------------------------------ 1. reduced motion
+  // "Running" = a visible animation: longer than 1 ms or looping. Under reduced motion, CSS
+  // shortens every animation to 0.001 ms once, so a just-arrived card can't count as motion.
+  const running = `document.getAnimations().filter(a => { const t = a.effect?.getComputedTiming?.(); return a.playState === 'running' && t && (t.iterations === Infinity || t.duration > 1); }).length`;
+  await go('mission');
+  const normal = await evaluate(running);
+  await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+  await go('mission');
+  await sleep(1500);
+  const reduced = await evaluate(running);
+  const mq = await evaluate(`matchMedia('(prefers-reduced-motion: reduce)').matches`);
+  results.reducedMotion = { runningAnimationsNormal: normal, runningAnimationsReduced: reduced, mediaQueryMatched: mq };
+  console.log(`reduced motion: ${normal} running animations normally, ${reduced} with reduce emulated`);
+  if (!(mq && normal > 0 && reduced === 0)) { failed = true; console.log('✘ reduced motion check failed'); } else console.log('✔ animations stop under prefers-reduced-motion');
+  await send('Emulation.setEmulatedMedia', { features: [] });
+
+  // ------------------------------------------------------------ 2. keyboard-only
+  await go('mission');
+  const skip = await tabTo('e => e.matches(".skip-link")', 2);
+  check('Skip link is the first Tab stop', skip === 1);
+  for (const [hash, label] of [['board', 'Board'], ['inbox', 'Inbox'], ['history', 'History'], ['mission', 'Mission Control']]) {
+    await go('mission', { settle: 1500 });
+    const n = await tabTo(`e => e.matches('.sidebar a[href="#${hash}"]')`);
+    if (n > 0) { await key('Enter', 'Enter', 13); await sleep(400); }
+    check(`Reach ${label} by keyboard`, n > 0 && (await evaluate('location.hash')) === `#${hash}`, `${n} Tab presses`);
+  }
+  await go('mission', { settle: 1500 });
+  check('Pause All reachable by keyboard', (await tabTo('e => e.classList.contains("pause-btn")')) > 0);
+
+  // Virtual office: every bot and the Founder's door are real buttons.
+  await go('mission', { settle: 2000 });
+  const botCount = await evaluate(`document.querySelectorAll('.office-bot').length`);
+  const agentCount = (await api('/api/state')).state.agentOrder.length;
+  check('Office: one bot per registered agent', botCount === agentCount && botCount > 0, `${botCount} bots, ${agentCount} agents`);
+  // Real names first: every name tag starts with the real AI's name (nickname second).
+  const roster = (await api('/api/state')).state;
+  const tags = await evaluate(`JSON.stringify(Object.fromEntries([...document.querySelectorAll('.office-bot')].map(b => [b.dataset.bot, b.querySelector('.nametag').textContent])))`).then(JSON.parse);
+  const named = roster.agentOrder.every((id) => { const a = roster.agents[id]; return tags[id]?.startsWith(a.realName ?? a.name) && tags[id].includes(a.name); });
+  check('Office: name tags show the real AI name first, nickname second', named, roster.agentOrder.map((id) => tags[id]).join(' / '));
+  const nb = await tabTo(`e => e.classList.contains('bot-hit')`);
+  const botName = nb > 0 ? await evaluate(`document.activeElement.getAttribute('aria-label').split(',')[0]`) : '';
+  if (nb > 0) { await key('Enter', 'Enter', 13); await sleep(400); }
+  const panel = await evaluate(`document.querySelector('.office-side h3')?.dataset.agent ?? ''`);
+  check('Office: open a bot\'s panel with the keyboard', nb > 0 && panel === botName, `${nb} Tab presses, panel shows "${panel}"`);
+  const nr = await tabTo(`e => e.classList.contains('room-sign')`);
+  if (nr > 0) { await key('Enter', 'Enter', 13); await sleep(300); }
+  check('Office: rooms are reachable by keyboard', nr > 0 && (await evaluate(`!!document.querySelector('.room-sign[aria-pressed="true"]')`)));
+  const nd = await tabTo(`e => e.classList.contains('founder-door')`);
+  if (nd > 0) { await key('Enter', 'Enter', 13); await sleep(400); }
+  check("Office: the Founder's door opens the Inbox", nd > 0 && (await evaluate('location.hash')) === '#inbox');
+
+  // Pause All freezes every bot where it stands, mid-walk included.
+  await go('mission', { settle: 1500 });
+  await api('/api/commands', { type: 'pause_all', reason: 'UI office freeze check' });
+  await sleep(600);
+  const pos = `JSON.stringify([...document.querySelectorAll('.office-bot')].map(b => getComputedStyle(b).transform))`;
+  const p1 = await evaluate(pos); await sleep(2000); const p2 = await evaluate(pos);
+  const moving = await evaluate(`document.getAnimations().filter(a => a.playState === 'running' && a.effect?.target?.closest?.('.office')).length`);
+  check('Office: Pause All freezes the bots', p1 === p2 && moving === 0, `${moving} office animations running while paused`);
+  await api('/api/commands', { type: 'resume_all' });
+
+  // Give a job from the office, keyboard only: bot → panel → "Give … a job" → type a title → Create.
+  await go('mission', { settle: 1500 });
+  const jb = await tabTo(`e => e.classList.contains('bot-hit') && e.closest('.office-bot').dataset.bot === 'designer'`);
+  if (jb > 0) { await key('Enter', 'Enter', 13); await sleep(400); }
+  const gj = await tabTo(`e => e.classList.contains('give-job')`, 30);
+  if (gj > 0) { await key('Enter', 'Enter', 13); await sleep(500); }
+  const dlg = await evaluate(`document.querySelector('[role=dialog]')?.getAttribute('aria-labelledby') === 'new-task-title' && document.activeElement?.tagName === 'INPUT'`);
+  const jobTitle = 'Keyboard job check';
+  for (const ch of jobTitle) await key(ch, ch === ' ' ? 'Space' : `Key${ch.toUpperCase()}`, ch === ' ' ? 32 : ch.toUpperCase().charCodeAt(0));
+  const cr = await tabTo(`e => e.type === 'submit'`, 20);
+  if (cr > 0) { await key('Enter', 'Enter', 13); await sleep(800); }
+  const made = Object.values((await api('/api/state')).state.tasks).find((t) => t.title === jobTitle);
+  check('Office: give a bot a job with the keyboard (New task dialog, assignee preset)', dlg && !!made && made.assignee === 'designer', made ? `${made.id} → ${made.assignee}, ${made.status}` : 'no task created');
+  const jobEvents = (await api(`/api/events?q=${encodeURIComponent(jobTitle)}&limit=20`)).events.filter((e) => e.type === 'task.created');
+  check('New task is journaled as the check harness (the Founder in real use), source live', jobEvents.length === 1 && jobEvents[0].actor === 'automated-check' && jobEvents[0].source === 'live');
+
+  // Assign refuses an agent that can't do the work, with the reason shown, and accepts one that can.
+  await api('/api/commands', { type: 'pause_all', reason: 'UI assign check' });
+  const r1 = await api('/api/commands', { type: 'create_task', projectId: 'command-center', title: 'Assign check', kind: 'research', priority: 'normal' });
+  const st2 = (await api('/api/state')).state;
+  const at = Object.values(st2.tasks).find((t) => t.title === 'Assign check');
+  await go('board', { settle: 1500 });
+  const oc = at ? await tabTo(`e => e.classList.contains('card-hit') && e.dataset.task === '${at.id}'`, 150) : -1;
+  if (oc > 0) { await key('Enter', 'Enter', 13); await sleep(500); }
+  const sel = await tabTo(`e => e.tagName === 'SELECT' && e.getAttribute('aria-label') === 'Assign to'`, 20);
+  // Pick options by typing their first letter (works on a closed <select> on every platform):
+  // "P" = Prism (design/code: can't take research), then "G" = Gemini (research: can).
+  let reason = '', okAgent = '';
+  if (sel > 0) {
+    await key('P', 'KeyP', 80); await sleep(250);
+    const why = await evaluate(`document.getElementById('assign-why').textContent`);
+    const disabled = await evaluate(`document.querySelector('.assign-btn').disabled`);
+    if (/can’t take/.test(why) && disabled) reason = why;
+    await sleep(1200); // let the type-ahead buffer reset
+    await key('G', 'KeyG', 71); await sleep(250);
+    const v = await evaluate(`document.activeElement.value`);
+    if (v && !(await evaluate(`document.querySelector('.assign-btn').disabled`))) okAgent = v;
+  }
+  check('Assign: an agent that can’t do the work is refused with a reason', r1.ok && !!reason, reason || `no reason shown (create ${r1.ok}, card ${oc}, select ${sel})`);
+  let assigned = false;
+  if (okAgent) {
+    const ab = await tabTo(`e => e.classList.contains('assign-btn')`, 5);
+    if (ab > 0) { await key('Enter', 'Enter', 13); await sleep(700); }
+    assigned = (await api('/api/state')).state.tasks[at.id].assignee === okAgent;
+  }
+  check('Assign: give a task to a capable agent with the keyboard', assigned, okAgent ? `→ ${okAgent}` : 'no capable agent reached');
+  await key('Escape', 'Escape', 27); await sleep(200);
+  await api('/api/commands', { type: 'resume_all' });
+
+  // Board: open a card and move it without drag and drop. The simulation is paused
+  // (a normal Founder action) so the engine cannot move the card during the check.
+  const wasPaused = (await api('/api/state')).state.paused;
+  if (!wasPaused) await api('/api/commands', { type: 'pause_all', reason: 'UI keyboard check' });
+  const st = (await api('/api/state')).state;
+  const TARGET = { backlog: 'Planned', planned: 'Backlog', in_progress: 'Planned' };
+  const movable = st.taskOrder.map((id) => st.tasks[id]).find((t) => t.status in TARGET);
+  if (!movable) check('Board: a backlog or planned task exists to move', false, 'none available right now');
+  else {
+    await go('board', { settle: 1500 });
+    const n = await tabTo(`e => e.classList.contains('card-hit') && e.getAttribute('aria-label') === ${JSON.stringify('Open ' + movable.title)}`, 120);
+    check('Board: reach a card by keyboard', n > 0, `${n} Tab presses`);
+    await key('Enter', 'Enter', 13); await sleep(500);
+    const dialog = await evaluate(`!!document.querySelector('[role=dialog]') && document.querySelector('[role=dialog]').contains(document.activeElement)`);
+    check('Board: Enter opens the task with focus inside the dialog', dialog);
+    const target = TARGET[movable.status];
+    const m = await tabTo(`e => e.classList.contains('move-btn') && e.textContent.trim() === '${target}'`, 20);
+    if (m > 0) { await key('Enter', 'Enter', 13); await sleep(800); }
+    const after = (await api('/api/state')).state.tasks[movable.id].status;
+    check('Board: move a card with the keyboard only', m > 0 && after !== movable.status, `${movable.status} → ${after}`);
+    await key('Escape', 'Escape', 27); await sleep(300);
+    const back = await evaluate(`!document.querySelector('[role=dialog]') && document.activeElement?.classList.contains('card-hit')`);
+    check('Board: Escape closes the dialog and returns focus to the card', back);
+  }
+
+  // Inbox: approve with the keyboard. Wait for the fresh simulation to request an approval,
+  // then pause again so a new request can't land while we count.
+  if (!wasPaused) await api('/api/commands', { type: 'resume_all' });
+  for (let i = 0; i < 120; i++) { if (Object.values((await api('/api/state')).state.approvals).some((a) => a.status === 'pending')) break; await sleep(500); }
+  await api('/api/commands', { type: 'pause_all', reason: 'UI keyboard check' });
+  const pendingBefore = Object.values((await api('/api/state')).state.approvals).filter((a) => a.status === 'pending').length;
+  await go('inbox', { settle: 1500 });
+  if (!pendingBefore) check('Inbox: an approval is pending to test with', false, 'none pending right now');
+  else {
+    const n = await tabTo(`e => e.textContent.trim() === 'Approve'`);
+    if (n > 0) { await key('Enter', 'Enter', 13); await sleep(800); }
+    const pendingAfter = Object.values((await api('/api/state')).state.approvals).filter((a) => a.status === 'pending').length;
+    check('Inbox: approve with the keyboard', n > 0 && pendingAfter < pendingBefore, `${pendingBefore} → ${pendingAfter} pending`);
+  }
+  await api('/api/commands', { type: 'resume_all' });
+
+  // History: search with the keyboard.
+  await go('history', { settle: 1500 });
+  const s = await tabTo(`e => e.tagName === 'INPUT'`);
+  for (const ch of 'approval') await key(ch, `Key${ch.toUpperCase()}`, ch.toUpperCase().charCodeAt(0));
+  await sleep(900);
+  const rows = await evaluate(`[...document.querySelectorAll('.journal-row')].length`);
+  check('History: search the journal by keyboard', s > 0 && rows > 0 && (await evaluate(`document.activeElement.value`)) === 'approval', `${rows} rows`);
+
+  // Visible focus indicator on a focused control.
+  await go('mission', { settle: 1500 });
+  await tabTo('e => e.classList.contains("pause-btn")');
+  const outline = await evaluate(`getComputedStyle(document.activeElement).outlineStyle`);
+  check('Focused controls show a visible focus ring', outline !== 'none', outline);
+
+  // ------------------------------------------------------------ 3. axe-core
+  // Contrast is judged on settled UI: cards that arrive live fade in over 0.35 s, and axe
+  // would otherwise measure them half-transparent. Reduced motion makes entry instant.
+  await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+  const views = ['mission', 'mission:professional', 'board', 'inbox', 'history'];
+  for (const theme of ['dark', 'light']) {
+    for (const v of views) {
+      const [hash, mode = 'lively'] = v.split(':');
+      await go(hash, { theme, mode, settle: 2500 });
+      await evaluate(AXE);
+      const r = await evaluate(`axe.run(document, { resultTypes: ['violations'] }).then(r => r.violations.map(v => ({ id: v.id, impact: v.impact, help: v.help, nodes: v.nodes.length, sample: v.nodes.slice(0, 3).map(n => n.target.join(' ') + ' :: ' + (n.failureSummary || '').split('\\n').slice(1, 2).join(' ')) })))`);
+      results.axe[`${theme}/${v}`] = r;
+      const serious = r.filter((x) => x.impact === 'serious' || x.impact === 'critical');
+      if (serious.length) failed = true;
+      console.log(`axe ${theme}/${v}: ${r.length} violations (${serious.length} serious/critical)${r.length ? ' — ' + r.map((x) => `${x.id}[${x.impact}]×${x.nodes}`).join(', ') : ''}`);
+      for (const x of serious) for (const smp of x.sample) console.log(`    ${x.id}: ${smp}`);
+    }
+  }
+  // Prove the run left nothing attributed to the Founder.
+  // (search matches actor, type and payload text; keep only exact actor matches)
+  const founderEvents = (await api('/api/events?q=founder&limit=500')).events.filter((e) => e.actor === 'founder').length;
+  const checkEvents = (await api('/api/events?q=automated-check&limit=500')).events.filter((e) => e.actor === 'automated-check').length;
+  Object.assign(results, { founderEventsWritten: founderEvents, automatedCheckEventsWritten: checkEvents });
+  check('No event in the check journal is attributed to the Founder', founderEvents === 0 && checkEvents > 0, `${checkEvents} events recorded as automated-check, ${founderEvents} as Founder`);
+} finally {
+  await b.close();
+  stopServer();
+}
+
+const out = fileURLToPath(new URL('../docs/evidence/', import.meta.url));
+mkdirSync(out, { recursive: true });
+writeFileSync(`${out}ui-checks.json`, JSON.stringify(results, null, 2));
+console.log(failed ? '\nUI checks FAILED' : '\nAll UI checks passed');
+process.exit(failed ? 1 : 0);

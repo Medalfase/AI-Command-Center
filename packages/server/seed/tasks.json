@@ -1,0 +1,10 @@
+[
+  { "projectId": "command-center", "title": "Draft provider capability research plan", "kind": "research", "priority": "high", "requiresApproval": true },
+  { "projectId": "command-center", "title": "Kanban keyboard navigation", "kind": "code", "priority": "normal", "requiresApproval": false },
+  { "projectId": "command-center", "title": "Notification preview panel", "kind": "design", "priority": "normal", "requiresApproval": false },
+  { "projectId": "audio-tools", "title": "Compare open-source DSP libraries", "kind": "research", "priority": "normal", "requiresApproval": false },
+  { "projectId": "audio-tools", "title": "Prototype waveform renderer", "kind": "code", "priority": "high", "requiresApproval": true },
+  { "projectId": "studio-site", "title": "Hero section redesign", "kind": "design", "priority": "normal", "requiresApproval": true },
+  { "projectId": "studio-site", "title": "Lighthouse accessibility pass", "kind": "review", "priority": "low", "requiresApproval": false },
+  { "projectId": "command-center", "title": "Plan Phase 2 storage backups", "kind": "plan", "priority": "normal", "requiresApproval": false }
+]

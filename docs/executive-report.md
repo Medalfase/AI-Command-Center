@@ -1,0 +1,132 @@
+# Executive report: AI Command Center
+
+**For:** Executive Director (ChatGPT) and the Founder · **From:** Claude, Chief Developer · **Date:** 2026-12-10 (updated)
+**Milestone:** M0 (Phase 0 audit) + M1 (Phase 1 vertical slice) + accessibility and provider-research follow-ups + virtual office (game-style Mission Control) · **Branch:** `phase-0-1-foundation` (not merged)
+
+## Summary
+
+A working, local-only prototype exists. It shows a simulated team of four agents moving real tasks through a real state machine, with every change written to an append-only journal.
+
+The Founder can:
+- approve or reject work
+- drag tasks on a Kanban board
+- search the full history
+- stop everything with Pause All
+
+**New (2026-12-11): Mission Control is now a game-style 2D virtual office**, at the Founder's request. Pixel-art bots walk between their desks, the planning room, the review table, the Founder's door, the help desk and the lounge. Every move comes from a journal event. The previous dashboard is still there as professional mode (one click in the top bar).
+
+![Virtual office](screenshots/office-desktop.png)
+
+Screenshots: `office-desktop`, `office-light-desktop`, `office-phone`, `give-a-job-desktop`, `give-a-job-phone`, `professional-mode-desktop`, `professional-mode-phone`, `kanban-desktop`, `kanban-phone`, `inbox-desktop`, `history-desktop` (all in `docs/screenshots/`).
+
+Nothing is connected to any AI provider, nothing ran unattended outside this Mac, and **$0 was spent**.
+
+## Evidence labels used in this report
+
+- **VERIFIED:** an automatic check ran and passed, and its output is quoted.
+- **SIMULATED:** behavior of the demo engine, not real AI work.
+- **DOCUMENTED ONLY:** written down but not checked.
+- **UNTESTED:** not run.
+
+## What is done and working
+
+| Item | State | Evidence |
+|---|---|---|
+| ADR 0001 (architecture), milestone plan | Done | DOCUMENTED ONLY |
+| Provider capability matrix, researched from official public docs (18 cited URLs, checked 2026-12-10, no sign-ins) | Done | DOCUMENTED ONLY. A second independent pass re-read the five key pages and confirmed them, with wording nuances noted. Anything unconfirmed stays UNKNOWN / TO VERIFY. |
+| Append-only SQLite journal; state rebuilt by replay | Working | **VERIFIED** by tests. Also seen live: after a server restart the log reported `902 events (replayed)`. |
+| Task state machine (7 states, Blocked distinct, illegal moves refused with a reason) | Working | **VERIFIED** by tests |
+| Approvals as first-class records. Only the Founder can resolve them. Gated tasks cannot complete without approval. | Working | **VERIFIED** by tests. Approve and Reject-with-note were also clicked in the running UI. |
+| VERIFIED evidence only from an automatic, passing, system-observed check | Enforced | **VERIFIED** by tests |
+| $0 spending ceiling: billed usage refused until a spending approval exists | Enforced | **VERIFIED** by tests. No billed integration exists yet. |
+| Pause All halts the engine, survives restart, Founder keeps control | Working | **VERIFIED** by tests and on the running server: the journal stayed at seq 903 for 7 s while paused, then advanced after Resume. |
+| Data-driven agent registry (4 agents, not hardcoded to 3) | Working | **VERIFIED** by tests |
+| Simulation engine (plan → assign → work → hand-off → review → approval) | Working | SIMULATED. All its events are marked `source: "simulated"`. |
+| Virtual office (default Mission Control view) | Working (first version) | **VERIFIED** where stated. Bot locations come from one pure function of journal state (`officePlacements`, in `packages/shared/src/office.ts`), and 6 tests check it: over 800 simulated steps every location is explained by the bot's journal activity and task status; bots never overlap; a new agent in the registry gets a desk and a bot with no code change; a disabled agent shows offline. `npm run check:ui` verifies one bot per agent, keyboard access to bots, rooms and the Founder's door, and that **Pause All freezes every bot** (positions unchanged over 2 s, 0 office animations running). Look and feel: checked by me in screenshots, desktop and phone, dark and light. |
+| Real names first | Working | **VERIFIED** by 2 tests and `npm run check:ui`. Every place an agent is named (office name tags, bot panel, activity stream, Board, task drawer, Inbox, History) shows the real AI first and the nickname second: ChatGPT (Atlas), Claude (Forge), Gemini (Lumen). Prism has no real AI behind it and is labeled "extra agent". This comes from a `realName` field in the agent registry. The existing demo journal got the names through 3 appended `agent.registered` profile updates; nothing was edited. All agents remain SIMULATED. |
+| New task, "Give a job", Assign to | Working | **VERIFIED** by 8 tests and `npm run check:ui`. The Founder can create a task (title, project, type, priority, acceptance criteria), optionally choosing who does it, from the office HUD, from a bot's panel ("Give Prism a job") or from the Board. Open tasks in Backlog or Planned get an "Assign to" control in the task drawer. Only agents whose skills fit the type of work can be chosen; the others are listed with the reason (for example "Gemini (Lumen) can't take design work: it does research and review"). The server enforces the same rule. These are real Founder actions (`source: live`). The simulation then starts the task with the agent you chose. Works by keyboard and at phone width. |
+| Office art | Original | All art is drawn in code by me (SVG pixel sprites and furniture). No asset packs, nothing third-party, no imitation of an existing game. |
+| UI: Mission Control, Kanban (drag and drop), Inbox, History, themes, professional mode, phone layout | Working | Checked by me in a browser, with screenshots in `docs/screenshots/`. Drag and drop and approve/reject were exercised by clicking. |
+| Reduced-motion support | Working | **VERIFIED** by `npm run check:ui`. With `prefers-reduced-motion: reduce` emulated in headless Chrome, running animations dropped to 0 (15 to 40 without it, depending on what the bots are doing). Under reduced motion bots jump to their spots instead of walking. |
+| Keyboard-only use | Working | **VERIFIED** by `npm run check:ui`, 23/23 checks: skip link first, every screen reachable, Pause All reachable, every office bot, room and the Founder's door reachable, name tags show real names first, Pause All freezes the office, give a bot a job from its panel, Assign refuses an unfit agent with a reason and accepts a fit one, open a card and move it without drag and drop, Escape returns focus to the card, approve in the Inbox, search History, visible focus ring. |
+| Automated accessibility (axe-core 4.14) | Working | **VERIFIED**: 0 violations of any severity on the virtual office, professional mode, Board, Inbox and History, in both dark and light themes (10 combinations). The office first had 2 issue types (button names not matching visible text, heading order), both fixed. It found 4 issue types (light-theme contrast, missing ARIA role, unfocusable scroll region, heading order), all fixed. Full results in `docs/evidence/ui-checks.json`. |
+| Phase 0 audit of Music Central Intelligence ([doc](music-central-intelligence-audit.md)) | Done | VERIFIED for what was read at commit c89da0c. The recommendations are PROPOSAL. Nothing was written to that repository. Added at the Founder's request. |
+| Test actions never recorded as the Founder | Working | **VERIFIED** by 4 new tests and by `npm run check:ui`. The UI check now builds the app and runs its own server on a throwaway journal in a temp folder. That server records every command as `automated-check`, never as the Founder. The last run wrote 7 `automated-check` events and 0 Founder events. History and the activity stream label these AUTOMATED CHECK. |
+| Office on a real phone, touch panning | Not run | **UNTESTED** on a device. Checked only in a 390 px emulated phone screenshot: the HUD fits, the scene pans sideways, and a "Who's where" list under it gives the same information as text. |
+| Screen-reader use (VoiceOver) | Not run | **UNTESTED.** axe covers labels and roles, but no one has listened with a screen reader. The task drawer was not separately axe-scanned. |
+| PWA install on a phone | Manifest present | **UNTESTED.** Not installed on a device, and the server is localhost-only on purpose. |
+
+## Tests
+
+Command `npm test` (Node built-in test runner) last result: **45 passed, 0 failed**. They cover:
+
+- state machine transitions and atomic batches
+- journal persistence and replay after restart
+- append-only enforcement in SQLite
+- approval gating, Founder-only approvals, rejection flow
+- VERIFIED rules and the $0 ceiling
+- Pause All (engine halt, store refusal, persistence across restart, resume)
+- agent disable
+- HTTP/SSE API smoke test
+- virtual office placement (6 tests, listed above)
+- real names first, and the profile update for older journals (2)
+- New task / Assign to: capability rules, reasons, Founder attribution, the simulation honoring your choice (8)
+
+`npm run typecheck` and `npm run build` also pass.
+
+Command `npm run check:ui` (local headless Chrome plus axe-core, needs `npm run dev`), last result: **all passed**.
+- reduced motion: 0 running animations
+- keyboard: 23/23
+- axe: 0 violations across 10 screen/theme combinations
+
+The check runs on its own throwaway journal (deleted afterwards) and never touches the demo.
+
+**Correction (honesty fix).** Before this change, some test actions were written to the local demo journal as if the Founder made them:
+- 8 by Claude testing by hand: a drag, Pause/Resume through the API, one approve, one reject
+- 18 by the first runs of the UI check script
+
+The journal is append-only, so nothing was edited or deleted. Two correction events (`journal.annotated`, #3614 and #3615) were appended. They re-attribute those 26 events to `automated-check`, and History now shows them as TEST · CORRECTED. As far as the journal shows, the Founder has not yet acted in the demo.
+
+## Costs
+
+- **$0.** No paid services, accounts, API keys or cloud resources.
+- Dependencies are open source: 121 npm packages (112 MIT, 5 ISC, 2 Apache-2.0, 1 BSD-3-Clause, 1 CC-BY-4.0 browser data). Runtime dependencies are only React and React DOM.
+- npm 11 blocked esbuild's install script by default. Vite still works without it.
+- Accessibility checks use the Chrome already installed and axe-core (MPL-2.0, dev-only). No browser download.
+
+## Risks and open issues
+
+1. **A $0 live pilot looks possible but is not confirmed** (weakness W1). From official docs, as a proposal:
+   - **Google (Antigravity CLI):** the clearest. Its terms explicitly permit headless use from another harness. This depends on the Founder's Gemini tier being a personal (non-Workspace) plan.
+   - **Claude Code (`claude -p`):** possible, but Anthropic's Consumer Terms and the "ordinary use" wording are ambiguous for a personal orchestrator.
+   - **OpenAI (Codex):** least clear. OpenAI steers automation to paid API keys.
+   - Details and sources are in the capability matrix.
+   - A safety trap to design for: an API key in the environment silently switches Claude Code to paid API billing.
+2. **The phone companion needs an auth design before any remote access** (W6). Today the server only listens on 127.0.0.1.
+3. **Quota visibility.** Consumer plans may never report remaining quota. In that case the design keeps all unattended work off.
+4. **The simulation can pile up approvals.** That is intended, because only the Founder approves, but the demo needs the Founder to click through the inbox to keep flowing.
+5. **Seven Kanban columns do not fit a 1440 px screen** without horizontal scrolling. Collapsing empty columns is planned for M2.
+
+## Next steps (within the approved free scope)
+
+1. M2 polish:
+   - agent workplace (per-agent panel, team and private chat)
+   - Founder-created tasks
+   - projects screen, notification preview, Usage and Operations screen
+   - accessibility audit and reduced-motion check
+2. Turn the "premium" bar into measurable checks (proposal in the milestone plan).
+3. Phase 2 (persistent core, read-only GitHub discovery) only after the Founder says go.
+
+## Founder answers received (2026-12-11)
+
+- **Gemini:** Gemini Pro on a personal Google account. This is the plan type the Google pilot path needs (still to be confirmed against Google's terms when Phase 3 starts).
+- **Music Central Intelligence:** kept in Obsidian; the Command Center may read the vaults (read-only). Location found without opening any note: `~/Projects/Music-Central-Intel`, a git checkout on branch `ccr-5504c5a0-y443uk`, last commit `217baaf` (2026-12-06), 4 uncommitted local changes left untouched. Obsidian also knows 4 other vaults (`~/Desktop/Vault`, `~/Documents/GitHub`, `~/Documents/GitHub/Auto-Mixing-Co-Pilot`, `~/Projects/Music-Transcriber`). No integration is built yet; that is Phase 2.
+- **Design:** wants a video-game look, "a virtual 2D office with AI bots moving around", to refine later. Done as a first version (above).
+
+## Approval requests for the Founder
+
+1. **Try the virtual office and "Give a job"** (`npm run dev`, then http://localhost:5173) and say what to change. It is a first version.
+2. **Review and merge** the pull request for `phase-0-1-foundation`. I will not merge it myself.
+3. **Accept ADR 0001** (TypeScript + npm workspaces, local SQLite journal, Postgres and cloud deferred, virtual office as default view).
+4. **Start Phase 2?** Read-only discovery of GitHub and the Obsidian vaults above. Which vaults should it read: only Music-Central-Intel, or all five?
+5. **Phase 3 direction (later, no action now):** with a personal Gemini Pro plan, my proposal for a first live pilot is Google, after re-checking its terms.

@@ -1,0 +1,212 @@
+// Domain model shared by server and client. Every fact about the system is an
+// event in the journal; state is a projection of those events (see reducer.ts).
+
+export type Source = 'simulated' | 'live';
+/** 'automated-check' is a test harness acting through the Founder's controls; it is never shown as the Founder. */
+export type Actor = 'founder' | 'automated-check' | 'system' | `agent:${string}`;
+
+export const TASK_STATUSES = [
+  'backlog',
+  'planned',
+  'in_progress',
+  'in_review',
+  'awaiting_approval',
+  'completed',
+  'blocked',
+] as const;
+export type TaskStatus = (typeof TASK_STATUSES)[number];
+
+export const STATUS_LABEL: Record<TaskStatus, string> = {
+  backlog: 'Backlog',
+  planned: 'Planned',
+  in_progress: 'In Progress',
+  in_review: 'In Review',
+  awaiting_approval: 'Awaiting Founder Approval',
+  completed: 'Completed',
+  blocked: 'Blocked',
+};
+
+export type EvidenceLabel = 'VERIFIED' | 'SIMULATED' | 'DOCUMENTED ONLY' | 'UNTESTED';
+export type Priority = 'low' | 'normal' | 'high' | 'urgent';
+export type WorkKind = 'code' | 'research' | 'review' | 'plan' | 'design';
+export type AgentActivity =
+  | 'idle'
+  | 'planning'
+  | 'coding'
+  | 'researching'
+  | 'designing'
+  | 'reviewing'
+  | 'waiting'
+  | 'blocked';
+
+/** Quota is only a number when a provider officially reports it. */
+export type Quota = { kind: 'reported'; value: number; unit: string } | { kind: 'unknown' };
+
+export interface Agent {
+  id: string;
+  /** Nickname shown in the office (e.g. "Forge"). */
+  name: string;
+  /** The real AI this agent stands for (e.g. "Claude"). Missing = an extra agent with no real counterpart. */
+  realName?: string;
+  provider: string;
+  roleLabel: string;
+  /** Kinds of work this agent may be routed (data-driven, no hardcoded roster). */
+  capabilities: WorkKind[];
+  color: string;
+  source: Source;
+  enabled: boolean;
+  quota: Quota;
+  /** Estimated cost per request in USD; simulated agents are always 0. */
+  costPerRequestUsd: number;
+  limitations: string[];
+}
+
+export interface Project {
+  id: string;
+  name: string;
+  kind: string;
+  color: string;
+  description: string;
+}
+
+export interface Proof {
+  kind: 'test-run' | 'check';
+  command: string;
+  exitCode: number;
+  artifact?: string;
+}
+
+export interface Evidence {
+  id: string;
+  label: EvidenceLabel;
+  summary: string;
+  by: Actor;
+  ts: string;
+  source: Source;
+  proof?: Proof;
+}
+
+export interface Task {
+  id: string;
+  projectId: string;
+  title: string;
+  description: string;
+  kind: WorkKind;
+  status: TaskStatus;
+  priority: Priority;
+  assignee?: string;
+  reviewer?: string;
+  requiresApproval: boolean;
+  progress: number;
+  blockedReason?: string;
+  evidence: Evidence[];
+  createdAt: string;
+  updatedAt: string;
+  source: Source;
+}
+
+export type ApprovalKind =
+  | 'task_completion'
+  | 'spending'
+  | 'permission'
+  | 'deployment'
+  | 'background_session'
+  | 'new_project';
+
+export interface Approval {
+  id: string;
+  kind: ApprovalKind;
+  title: string;
+  rationale: string;
+  taskId?: string;
+  projectId?: string;
+  amountUsd?: number;
+  requestedBy: Actor;
+  requestedAt: string;
+  status: 'pending' | 'approved' | 'rejected';
+  resolvedAt?: string;
+  note?: string;
+  source: Source;
+}
+
+export interface Message {
+  id: string;
+  ts: string;
+  from: Actor;
+  /** 'team' for the shared channel, otherwise an agent id or 'founder'. */
+  to: string;
+  text: string;
+  taskId?: string;
+  source: Source;
+}
+
+export interface Usage {
+  requests: number;
+  durationMs: number;
+  /** null = the provider did not report tokens. */
+  tokens: number | null;
+  costUsd: number;
+}
+
+// ---------------------------------------------------------------- events
+
+interface EventPayloads {
+  'agent.registered': { agent: Agent };
+  'agent.enabled': { agentId: string; enabled: boolean };
+  'agent.activity': { agentId: string; activity: AgentActivity; taskId?: string };
+  'project.created': { project: Project };
+  'task.created': { task: Omit<Task, 'evidence' | 'progress' | 'status'> & { status?: TaskStatus } };
+  'task.assigned': { taskId: string; assignee?: string; reviewer?: string };
+  'task.moved': { taskId: string; from: TaskStatus; to: TaskStatus; reason?: string };
+  'task.progress': { taskId: string; progress: number };
+  'evidence.added': { taskId: string; evidence: Evidence };
+  'artifact.handoff': { taskId: string; from: string; to: string; artifact: string };
+  'approval.requested': { approval: Omit<Approval, 'status' | 'resolvedAt' | 'note'> };
+  'approval.resolved': { approvalId: string; decision: 'approved' | 'rejected'; note?: string };
+  'message.sent': { message: Message };
+  'usage.recorded': { agentId: string; requests: number; durationMs: number; tokens: number | null; costUsd: number };
+  'system.paused': { reason?: string };
+  'system.resumed': Record<string, never>;
+  /** Append-only correction: re-attributes earlier events without editing them. */
+  'journal.annotated': { seqs: number[]; attributedTo: Actor; note: string };
+}
+
+export type EventType = keyof EventPayloads;
+
+export type EventDraft = {
+  [K in EventType]: { type: K; source: Source; actor: Actor; payload: EventPayloads[K] };
+}[EventType];
+
+export type JournalEvent = EventDraft & { seq: number; id: string; ts: string };
+
+export type EventOf<K extends EventType> = Extract<JournalEvent, { type: K }>;
+
+// ---------------------------------------------------------------- state
+
+export interface AgentPresence {
+  activity: AgentActivity;
+  taskId?: string;
+  since: string;
+}
+
+export interface State {
+  seq: number;
+  agents: Record<string, Agent>;
+  agentOrder: string[];
+  presence: Record<string, AgentPresence>;
+  projects: Record<string, Project>;
+  projectOrder: string[];
+  tasks: Record<string, Task>;
+  taskOrder: string[];
+  approvals: Record<string, Approval>;
+  approvalOrder: string[];
+  messages: Message[];
+  usage: Record<string, Usage>;
+  paused: boolean;
+  pausedAt?: string;
+  /** Initial ceiling is $0; only approved spending approvals raise it. */
+  baseSpendCeilingUsd: number;
+  spentUsd: number;
+  /** Corrections from journal.annotated, keyed by the corrected event's seq. */
+  annotations: Record<number, { attributedTo: Actor; note: string; bySeq: number }>;
+}

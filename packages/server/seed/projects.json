@@ -1,0 +1,8 @@
+[
+  { "id": "command-center", "name": "AI Command Center", "kind": "Platform", "color": "#7C8CFF",
+    "description": "This dashboard: Phase 1 local simulation." },
+  { "id": "audio-tools", "name": "Audio Tools", "kind": "Music software", "color": "#3DD68C",
+    "description": "Sample project for the demo. Not linked to a real repository." },
+  { "id": "studio-site", "name": "Studio Website", "kind": "Website", "color": "#FF7AC6",
+    "description": "Sample project for the demo. Not linked to a real repository." }
+]
