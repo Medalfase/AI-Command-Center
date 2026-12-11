@@ -39,7 +39,7 @@ function shade(hex: string, amount: number): string {
   return `#${((r << 16) | (g << 8) | b).toString(16).padStart(6, '0')}`;
 }
 
-function runs(rows: string[], y0: number, palette: Record<string, string>, keyPrefix: string) {
+function runs(rows: string[], y0: number, palette: Record<string, string>, keyPrefix: string, only?: string) {
   const out: ReactElement[] = [];
   rows.forEach((row, ry) => {
     let x = 0;
@@ -47,12 +47,15 @@ function runs(rows: string[], y0: number, palette: Record<string, string>, keyPr
       const c = row[x];
       let w = 1;
       while (x + w < row.length && row[x + w] === c) w++;
-      if (c !== '.' && palette[c]) out.push(<rect key={`${keyPrefix}${ry}-${x}`} x={x} y={y0 + ry} width={w} height={1} fill={palette[c]} />);
+      if (c !== '.' && palette[c] && (only ? only.includes(c) : !SEPARATE.includes(c))) out.push(<rect key={`${keyPrefix}${ry}-${x}`} x={x} y={y0 + ry} width={w} height={1} fill={palette[c]} />);
       x += w;
     }
   });
   return out;
 }
+
+// Eyes (E) and lights (L) are drawn in their own groups so CSS can blink and pulse them.
+const SEPARATE = 'EL';
 
 export const EYE_COLOR: Record<string, string> = {
   idle: '#8fe9ff', planning: '#9db4ff', coding: '#8dffb0', researching: '#ffe08a', designing: '#ffb3e6',
@@ -65,6 +68,8 @@ export const Sprite = memo(function Sprite({ color, variant, eyes, size = 48 }: 
     <svg className="sprite" width={size} height={size} viewBox="0 0 16 16" shapeRendering="crispEdges" aria-hidden focusable="false">
       {runs(HEADS[variant % HEADS.length], 0, pal, 'h')}
       {runs(BODY, 4, pal, 'b')}
+      <g className="sp-light">{runs(HEADS[variant % HEADS.length], 0, pal, 'hl', 'L')}{runs(BODY, 4, pal, 'bl', 'L')}</g>
+      <g className="sp-eyes">{runs(BODY, 4, pal, 'e', 'E')}</g>
       <g className="legs-a">{runs([LEGS_A], 15, pal, 'la')}</g>
       <g className="legs-b">{runs([LEGS_B], 15, pal, 'lb')}</g>
     </svg>
