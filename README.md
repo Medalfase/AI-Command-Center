@@ -39,6 +39,7 @@ State lives in `data/journal.db` (git-ignored). Delete that file to start a fres
 - **Board:** Backlog → Planned → In Progress → In Review → Awaiting Founder Approval → Completed, plus a distinct Blocked column. Drag and drop, or open a card to move it. Illegal moves are refused with a reason.
 - **Inbox:** approval records with one-click Approve, or Reject with a note.
 - **History:** search across the append-only journal.
+- **GitHub (read-only):** lists the repositories the `gh` sign-in on this Mac can see; you connect them one by one and their real status shows in Projects, marked LIVE. The app can only read (see [ADR 0004](docs/adr/0004-github-read-only.md)). `ACC_GITHUB=off` turns it off; `ACC_GITHUB=fixture` uses made-up repositories.
 - **Pause All** stops the simulation engine and survives a restart.
 - **Professional mode** (quieter list view instead of the bot floor), light and dark themes, reduced-motion support, and a phone layout with a bottom tab bar.
 

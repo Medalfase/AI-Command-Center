@@ -1,9 +1,9 @@
 {
-  "ranAt": "2026-12-11T04:55:56.574Z",
+  "ranAt": "2026-12-11T13:47:11.437Z",
   "journal": "throwaway (temp folder, deleted after the run)",
   "commandActor": "automated-check",
   "reducedMotion": {
-    "runningAnimationsNormal": 10,
+    "runningAnimationsNormal": 12,
     "runningAnimationsReduced": 0,
     "mediaQueryMatched": true
   },
@@ -39,14 +39,19 @@
       "detail": "7 Tab presses"
     },
     {
-      "name": "Reach Usage & Operations by keyboard",
+      "name": "Reach GitHub by keyboard",
       "ok": true,
       "detail": "8 Tab presses"
     },
     {
-      "name": "Reach Settings by keyboard",
+      "name": "Reach Usage & Operations by keyboard",
       "ok": true,
       "detail": "9 Tab presses"
+    },
+    {
+      "name": "Reach Settings by keyboard",
+      "ok": true,
+      "detail": "10 Tab presses"
     },
     {
       "name": "Reach Mission Control by keyboard",
@@ -71,7 +76,7 @@
     {
       "name": "Office: open a bot's panel with the keyboard",
       "ok": true,
-      "detail": "26 Tab presses, panel shows \"ChatGPT (Atlas)\""
+      "detail": "27 Tab presses, panel shows \"ChatGPT (Atlas)\""
     },
     {
       "name": "Office: rooms are reachable by keyboard",
@@ -81,7 +86,7 @@
     {
       "name": "Office: the watchdog notices a stalled agent and it waits at the help desk",
       "ok": true,
-      "detail": "Claude (Forge), Stalled, Help desk (blocked or stalled): MIDI mapping prototype. Show details"
+      "detail": "Claude (Forge), Stalled, Help desk (blocked or stalled): Hero section redesign. Show details"
     },
     {
       "name": "Office: the Founder's door opens the Inbox",
@@ -96,7 +101,7 @@
     {
       "name": "Office: give a bot a job with the keyboard (New task dialog, assignee preset)",
       "ok": true,
-      "detail": "T-106AFD → designer, planned"
+      "detail": "T-4AEE58 → designer, planned"
     },
     {
       "name": "New task is journaled as the check harness (the Founder in real use), source live",
@@ -154,9 +159,29 @@
       "detail": ""
     },
     {
+      "name": "GitHub: lists the repositories as a preview, marked read-only, none connected",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "GitHub: connect a repository by keyboard; its real status shows, marked LIVE",
+      "ok": true,
+      "detail": "LIVE example-founder/command-center-demo Active  Made-up rep"
+    },
+    {
+      "name": "Projects: connected repositories show LIVE with their status, apart from the simulated demo projects",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "GitHub: revoke by keyboard; every access change is journaled as an automated check with only the repository name",
+      "ok": true,
+      "detail": "3 access events"
+    },
+    {
       "name": "Board: reach a card by keyboard",
       "ok": true,
-      "detail": "19 Tab presses"
+      "detail": "20 Tab presses"
     },
     {
       "name": "Board: Enter opens the task with focus inside the dialog",
@@ -201,7 +226,7 @@
     {
       "name": "History: search the journal by keyboard",
       "ok": true,
-      "detail": "61 rows"
+      "detail": "80 rows"
     },
     {
       "name": "Settings: change an agent's permissions by keyboard; journaled as automated-check",
@@ -216,17 +241,17 @@
     {
       "name": "Settings: back up by keyboard; the file is in the data folder and the backup is journaled",
       "ok": true,
-      "detail": "backup-2026-12-11T04-57-25-018Z.json"
+      "detail": "backup-2026-12-11T13-49-04-060Z.json"
     },
     {
       "name": "Usage: $0 spent, hard $0 ceiling, every quota UNKNOWN, counts by type shown",
       "ok": true,
-      "detail": "{\"spent\":\"$0.00\",\"ceiling\":\"$0.00 🔒\",\"unknown\":4,\"rows\":4,\"types\":21}"
+      "detail": "{\"spent\":\"$0.00\",\"ceiling\":\"$0.00 🔒\",\"unknown\":4,\"rows\":4,\"types\":22}"
     },
     {
       "name": "Workplace: open an agent's conversation by keyboard; every message is labeled SIMULATION",
       "ok": true,
-      "detail": "{\"title\":\"ChatGPT (Atlas)\",\"msgs\":70,\"sim\":70}"
+      "detail": "{\"title\":\"ChatGPT (Atlas)\",\"msgs\":110,\"sim\":110}"
     },
     {
       "name": "Focused controls show a visible focus ring",
@@ -236,7 +261,7 @@
     {
       "name": "No event in the check journal is attributed to the Founder",
       "ok": true,
-      "detail": "39 events recorded as automated-check, 0 as Founder"
+      "detail": "52 events recorded as automated-check, 0 as Founder"
     }
   ],
   "axe": {
@@ -247,6 +272,7 @@
     "dark/workplace": [],
     "dark/history": [],
     "dark/knowledge": [],
+    "dark/github": [],
     "dark/usage": [],
     "dark/settings": [],
     "light/mission": [],
@@ -256,9 +282,10 @@
     "light/workplace": [],
     "light/history": [],
     "light/knowledge": [],
+    "light/github": [],
     "light/usage": [],
     "light/settings": []
   },
   "founderEventsWritten": 0,
-  "automatedCheckEventsWritten": 39
+  "automatedCheckEventsWritten": 52
 }

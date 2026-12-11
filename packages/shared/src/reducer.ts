@@ -27,6 +27,7 @@ export function initialState(): State {
     spentUsd: 0,
     annotations: {},
     knowledgeAccess: {},
+    repoAccess: {},
   };
 }
 
@@ -178,6 +179,8 @@ export function reduce(state: State, e: JournalEvent): State {
     }
     case 'knowledge.access':
       return { ...s, knowledgeAccess: { ...(s.knowledgeAccess ?? {}), [e.payload.sourceId]: { access: e.payload.access, at: e.ts, by: e.actor } } };
+    case 'github.repo_access':
+      return { ...s, repoAccess: { ...(s.repoAccess ?? {}), [e.payload.repo]: { access: e.payload.access, at: e.ts, by: e.actor } } };
     default:
       return s;
   }
