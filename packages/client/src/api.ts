@@ -13,6 +13,9 @@ export type Connection = 'connecting' | 'connected' | 'reconnecting';
 
 const RECENT_LIMIT = 120;
 
+/** Facts about the server that do not change while it runs (set from the first snapshot). */
+export const serverInfo: { approvalCap: number } = { approvalCap: 5 };
+
 export function useCommandCenter() {
   const [state, setState] = useState<State | null>(null);
   const [recent, setRecent] = useState<JournalEvent[]>([]);
@@ -31,6 +34,7 @@ export function useCommandCenter() {
           fetch('/api/events?limit=80').then((r) => r.json()),
         ]);
         if (cancelled) return;
+        if (typeof snap.engine?.approvalCap === 'number') serverInfo.approvalCap = snap.engine.approvalCap;
         stateRef.current = snap.state;
         setState(snap.state);
         setRecent((hist.events as JournalEvent[]).slice().reverse());

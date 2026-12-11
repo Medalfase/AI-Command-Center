@@ -33,7 +33,7 @@ export function createApp(store: Store, engine: SimulationEngine | undefined, st
     const url = new URL(req.url ?? '/', 'http://localhost');
     try {
       if (url.pathname === '/api/state' && req.method === 'GET') {
-        return json(res, 200, { state: store.state, engine: { running: engine?.running ?? false, tickMs: engine?.tickMs }, commandActor });
+        return json(res, 200, { state: store.state, engine: { running: engine?.running ?? false, tickMs: engine?.tickMs, approvalCap: engine?.approvalCap ?? null }, commandActor });
       }
       if (url.pathname === '/api/events' && req.method === 'GET') {
         const p = url.searchParams;

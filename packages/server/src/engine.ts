@@ -3,7 +3,7 @@
 // It never runs while Pause All is on: the timer stops and agent events are refused.
 import { randomUUID } from 'node:crypto';
 import type { Actor, Agent, AgentActivity, EventDraft, State, Task, WorkKind } from '@acc/shared';
-import { canTake, waitingReason } from '@acc/shared';
+import { canTake, DEFAULT_APPROVAL_CAP, waitingForFounder, waitingReason } from '@acc/shared';
 import type { Store } from './store.ts';
 import { loadTaskPool, taskDraft, type TaskTemplate } from './seed.ts';
 
@@ -39,7 +39,7 @@ const PROGRESS_LINES: Record<WorkKind, string[]> = {
   review: ['Reading through the checklist', 'Checking contrast and focus order', 'Writing up findings'],
 };
 
-export interface EngineOptions { tickMs?: number; rng?: Rng; taskPool?: TaskTemplate[]; log?: (m: string) => void; stallChance?: number; stallForMs?: number }
+export interface EngineOptions { tickMs?: number; rng?: Rng; taskPool?: TaskTemplate[]; log?: (m: string) => void; stallChance?: number; stallForMs?: number; approvalCap?: number }
 
 interface Candidate { weight: number; agents: string[]; drafts: () => EventDraft[] }
 
@@ -59,6 +59,7 @@ export class SimulationEngine {
     this.#pool = opts.taskPool ?? loadTaskPool();
     this.#log = opts.log ?? (() => {});
     this.stallChance = opts.stallChance ?? 0;
+    this.approvalCap = opts.approvalCap ?? DEFAULT_APPROVAL_CAP;
     this.stallForMs = opts.stallForMs ?? 75_000;
     this.#unsub = store.subscribe((e) => {
       if (e.type === 'system.paused') this.#stopTimer();
@@ -70,6 +71,8 @@ export class SimulationEngine {
   #silentUntil = new Map<string, number>();
   /** Chance per step that a working agent goes quiet (0 in tests unless asked for). */
   stallChance: number;
+  /** Open approval requests at which agents stop starting new work (0 = no limit). */
+  approvalCap: number;
   stallForMs: number;
 
   /** Makes an agent go quiet for a while, as if it had crashed. */
@@ -159,9 +162,11 @@ export class SimulationEngine {
     const planner = can('plan')[0];
     const out: Candidate[] = [];
     const agentOk = (id?: string) => !!id && !!s.agents[id]?.enabled;
+    // Backpressure: with the Founder's inbox full, nobody starts new work or adds a request.
+    const full = waitingForFounder(s, this.approvalCap);
 
     // Review
-    for (const t of tasks.filter((t) => t.status === 'in_review' && agentOk(t.reviewer))) {
+    for (const t of tasks.filter((t) => t.status === 'in_review' && agentOk(t.reviewer) && !(full && t.requiresApproval))) {
       out.push({ weight: 3, agents: [t.reviewer!], drafts: () => this.#review(s, t) });
     }
     // Work
@@ -173,7 +178,7 @@ export class SimulationEngine {
       const who = agentOk(t.assignee) ? s.agents[t.assignee!] : planner;
       if (who) out.push({ weight: 0.8, agents: [who.id], drafts: () => this.#unblock(t, who) });
     }
-    if (planner) {
+    if (planner && !full) {
       // Start planned work
       for (const t of tasks.filter((t) => t.status === 'planned' && !waitingReason(s, t.id))) {
         // A task the Founder assigned waits for that agent; otherwise any free agent who can do it.

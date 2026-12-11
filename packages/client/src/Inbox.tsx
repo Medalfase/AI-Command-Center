@@ -26,11 +26,10 @@ export function Inbox({ state, command, toast, openTask }: {
       </header>
       {pending.length === 0 ? (
         <div className="empty-state"><div className="empty-mark"><IconCheck width={28} height={28} /></div><h2>All clear</h2><p className="muted">No decisions are waiting for you.</p></div>
-      ) : (
-        <ul className="approvals">
-          {pending.map((a) => <ApprovalCard key={a.id} a={a} state={state} command={command} toast={toast} openTask={openTask} />)}
-        </ul>
-      )}
+      ) : <>
+        <BulkReject state={state} command={command} toast={toast} />
+        {groups(state, pending).map((g) => <Group key={g.key} g={g} state={state} command={command} toast={toast} openTask={openTask} />)}
+      </>}
       {resolved.length > 0 && (
         <section className="resolved">
           <h2 className="section-title">Decided</h2>
@@ -112,5 +111,68 @@ function ScopeDiff({ state, change }: { state: State; change: { agentId: string;
       <caption className="muted small">Permissions for {actorName(state, 'agent:' + change.agentId)}: now → if approved</caption>
       <tbody>{rows.map(([k, a, b]) => <tr key={k} className={a !== b ? 'changed' : ''}><th scope="row">{k}</th><td>{a}</td><td>→ {b}</td></tr>)}</tbody>
     </table>
+  );
+}
+
+type Cmd = (c: Command) => Promise<CommandResult>;
+type ToastFn = (m: string, t?: 'error' | 'ok') => void;
+interface G { key: string; project: string; color?: string; kind: Approval['kind']; items: Approval[] }
+
+/** Pending requests grouped by project, then by type, biggest groups first. */
+function groups(state: State, pending: Approval[]): G[] {
+  const map = new Map<string, G>();
+  for (const a of pending) {
+    const pid = a.projectId ?? (a.taskId ? state.tasks[a.taskId]?.projectId : undefined) ?? '';
+    const key = `${pid}|${a.kind}`;
+    if (!map.has(key)) map.set(key, { key, project: state.projects[pid]?.name ?? 'No project', color: state.projects[pid]?.color, kind: a.kind, items: [] });
+    map.get(key)!.items.push(a);
+  }
+  return [...map.values()].sort((x, y) => x.project.localeCompare(y.project) || y.items.length - x.items.length);
+}
+
+function Group({ g, state, command, toast, openTask }: { g: G; state: State; command: Cmd; toast: ToastFn; openTask: (id: string) => void }) {
+  const [all, setAll] = useState(false);
+  const shown = all ? g.items : g.items.slice(0, 3);
+  return (
+    <section className="inbox-group" aria-label={`${g.project}, ${KIND_LABEL[g.kind]}: ${g.items.length} waiting`}>
+      <h2 className="inbox-group-head">
+        <span className="chip" style={{ ['--c' as string]: g.color }}>{g.project}</span>
+        <span className="tag tag-kind">{KIND_LABEL[g.kind]}</span>
+        <span className="count">{g.items.length}</span>
+      </h2>
+      <ul className="approvals">
+        {shown.map((a) => <ApprovalCard key={a.id} a={a} state={state} command={command} toast={toast} openTask={openTask} />)}
+      </ul>
+      {g.items.length > shown.length && <button className="link small" onClick={() => setAll(true)}>Show all {g.items.length}</button>}
+    </section>
+  );
+}
+
+/** The Founder's own bulk decision on requests the simulation made. Two clicks, each item journaled as a normal rejection. */
+function BulkReject({ state, command, toast }: { state: State; command: Cmd; toast: ToastFn }) {
+  const [confirm, setConfirm] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const sim = state.approvalOrder.filter((id) => state.approvals[id].status === 'pending' && state.approvals[id].source === 'simulated').length;
+  if (!sim) return null;
+  const run = async () => {
+    setBusy(true);
+    const r = await command({ type: 'reject_simulated_approvals' });
+    setBusy(false); setConfirm(false);
+    toast(r.ok ? `Rejected ${sim} simulated requests` : r.error, r.ok ? 'ok' : 'error');
+  };
+  return (
+    <div className="bulk-reject">
+      {!confirm ? (
+        <button className="btn btn-ghost bulk-reject-btn" onClick={() => setConfirm(true)}><IconX width={16} />Reject all simulated requests ({sim})…</button>
+      ) : (
+        <div role="alertdialog" aria-label="Confirm rejecting all simulated requests" className="bulk-confirm">
+          <p className="small">This rejects the <strong>{sim}</strong> requests the simulation made. Each one is recorded in the journal as your decision, and their tasks go back to work. Nothing is approved and nothing is deleted.</p>
+          <div className="approval-actions">
+            <button className="btn btn-danger bulk-reject-confirm" disabled={busy} onClick={run} autoFocus>Reject {sim}</button>
+            <button className="btn btn-ghost" onClick={() => setConfirm(false)}>Cancel</button>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }

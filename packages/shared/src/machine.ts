@@ -146,6 +146,16 @@ export function detectStalls(state: State, now: number, stallMs: number, watchin
   return out;
 }
 
+// ------------------------------------------------------------------ backpressure
+
+/** Open approval requests at which simulated agents stop starting new work. */
+export const DEFAULT_APPROVAL_CAP = 5;
+
+export const openApprovals = (state: State) => state.approvalOrder.filter((id) => state.approvals[id].status === 'pending').length;
+
+/** True when the Founder's inbox is full enough that agents should wait instead of adding to it. */
+export const waitingForFounder = (state: State, cap = DEFAULT_APPROVAL_CAP) => cap > 0 && openApprovals(state) >= cap;
+
 export const KIND_LABEL: Record<WorkKind, string> = { code: 'code', research: 'research', review: 'review', plan: 'planning', design: 'design' };
 
 /** The agent's permissions: what the Founder set, or by default every kind it can do, every project, no vaults. */

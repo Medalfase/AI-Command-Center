@@ -55,6 +55,22 @@ export function runCommand(store: Store, cmd: Command, actor: CommandActor = 'fo
       }
       return store.dispatch(drafts);
     }
+    case 'reject_simulated_approvals': {
+      // The Founder's one click on simulated requests only. Each is rejected as a normal Founder decision.
+      const note = (String(cmd.note ?? '').trim() || 'Rejected in bulk by the Founder: simulated request').slice(0, 300);
+      const drafts: EventDraft[] = [];
+      for (const id of s.approvalOrder) {
+        const a = s.approvals[id];
+        if (a.status !== 'pending' || a.source !== 'simulated') continue;
+        drafts.push({ type: 'approval.resolved', source: 'live', actor, payload: { approvalId: a.id, decision: 'rejected', note } });
+        const task = a.taskId ? s.tasks[a.taskId] : undefined;
+        if (task && a.kind === 'task_completion' && task.status === 'awaiting_approval') {
+          drafts.push({ type: 'task.moved', source: 'live', actor, payload: { taskId: task.id, from: 'awaiting_approval', to: 'in_progress', reason: note } });
+        }
+      }
+      if (!drafts.length) return fail('No simulated requests are waiting');
+      return store.dispatch(drafts);
+    }
     case 'pause_all':
       if (s.paused) return fail('Already paused');
       return store.dispatch([{ type: 'system.paused', source: 'live', actor, payload: { reason: cmd.reason } }]);

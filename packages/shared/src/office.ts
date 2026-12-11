@@ -2,6 +2,7 @@
 // journal-derived state: no timers, no randomness, no decoration. If the office
 // shows a bot somewhere, a journal event put it there (see officePlacement()).
 import type { State } from './types.ts';
+import { openApprovals, waitingForFounder } from './machine.ts';
 
 export type OfficeZone =
   | 'desk'     // working on its own task (coding, researching, designing)
@@ -23,6 +24,8 @@ export interface OfficePlacement {
   reason: string;
   /** The watchdog found it stalled. */
   stalled?: boolean;
+  /** Idle because the Founder's inbox is full (backpressure). */
+  waitingForFounder?: boolean;
 }
 
 export const ZONE_LABEL: Record<OfficeZone, string> = {
@@ -30,7 +33,7 @@ export const ZONE_LABEL: Record<OfficeZone, string> = {
   blocked: 'Help desk (blocked or stalled)', lounge: 'Lounge', offline: 'Offline',
 };
 
-function zoneFor(state: State, agentId: string): Omit<OfficePlacement, 'slot'> {
+function zoneFor(state: State, agentId: string, cap?: number): Omit<OfficePlacement, 'slot'> {
   const agent = state.agents[agentId];
   if (!agent?.enabled) return { zone: 'offline', carrying: false, reason: 'Disabled in the agent registry.' };
   const stall = state.stalled?.[agentId];
@@ -43,6 +46,7 @@ function zoneFor(state: State, agentId: string): Omit<OfficePlacement, 'slot'> {
   const taskId = task?.id;
   switch (p?.activity ?? 'idle') {
     case 'idle':
+      if (waitingForFounder(state, cap)) return { zone: 'lounge', carrying: false, waitingForFounder: true, reason: `Waiting for the Founder: ${openApprovals(state)} approval requests are open, so no new work starts until some are decided.` };
       return { zone: 'lounge', carrying: false, reason: 'No assigned work right now.' };
     case 'blocked':
       return { zone: 'blocked', taskId, carrying: false, reason: task?.blockedReason ? `Blocked: ${task.blockedReason}` : 'Blocked.' };
@@ -60,11 +64,11 @@ function zoneFor(state: State, agentId: string): Omit<OfficePlacement, 'slot'> {
 }
 
 /** Placement for every registered agent, in registry order. */
-export function officePlacements(state: State): Record<string, OfficePlacement> {
+export function officePlacements(state: State, opts: { approvalCap?: number } = {}): Record<string, OfficePlacement> {
   const out: Record<string, OfficePlacement> = {};
   const counts: Partial<Record<OfficeZone, number>> = {};
   for (const id of state.agentOrder) {
-    const z = zoneFor(state, id);
+    const z = zoneFor(state, id, opts.approvalCap);
     // Desks and offline agents use their own desk, so their slot is their registry index.
     const slot = z.zone === 'desk' || z.zone === 'offline' ? state.agentOrder.indexOf(id) : (counts[z.zone] ?? 0);
     counts[z.zone] = (counts[z.zone] ?? 0) + 1;

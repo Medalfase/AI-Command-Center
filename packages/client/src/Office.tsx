@@ -8,7 +8,7 @@ import type { JournalEvent, OfficePlacement, OfficeZone, State } from '@acc/shar
 import { Sprite, EYE_COLOR } from './Sprite.tsx';
 import { ACTIVITY_LABEL, AgentName, SourceTag, timeAgo } from './ui.tsx';
 import { IconPause, IconPlay } from './icons.tsx';
-import type { Command, CommandResult } from './api.ts';
+import { serverInfo, type Command, type CommandResult } from './api.ts';
 import type { View } from './App.tsx';
 import type { NewTaskPreset } from './NewTask.tsx';
 
@@ -95,7 +95,7 @@ interface Props {
 type Selection = { kind: 'agent'; id: string } | { kind: 'room'; id: OfficeZone } | null;
 
 export function Office({ state, recent, go, command, toast, openTask, newTask }: Props) {
-  const live = useMemo(() => officePlacements(state), [state]);
+  const live = useMemo(() => officePlacements(state, { approvalCap: serverInfo.approvalCap }), [state]);
   // Pause All freezes the scene exactly as it was when the pause landed.
   const frozen = useRef<Record<string, OfficePlacement> | null>(null);
   if (state.paused && !frozen.current) frozen.current = live;
@@ -169,6 +169,12 @@ export function Office({ state, recent, go, command, toast, openTask, newTask }:
           </button>
         </div>
       </header>
+      {!state.paused && pending.length >= serverInfo.approvalCap && serverInfo.approvalCap > 0 && (
+        <p className="founder-wait-banner" role="status">
+          <span aria-hidden>⌛</span> The team is waiting for you: {pending.length} approval requests are open (the limit is {serverInfo.approvalCap}). No new work starts until you decide some.
+          <button className="link" onClick={() => go('inbox')}>Open the Inbox</button>
+        </p>
+      )}
 
       <div className="office-body">
         <div className="office-wrap" ref={wrap}>
@@ -259,7 +265,7 @@ function OfficeBot({ state, id, index, n, placement, bubble, selected, onSelect 
     if (state.paused) anim.current.pause(); else anim.current.play();
   }, [state.paused]);
 
-  const label = `${agentFullName(a)}, ${ACTIVITY_LABEL[activity] ?? 'Offline'}, ${ZONE_LABEL[placement.zone]}${task ? `: ${task.title}` : ''}. Show details`;
+  const label = `${agentFullName(a)}, ${placement.waitingForFounder ? 'Waiting for the Founder' : ACTIVITY_LABEL[activity] ?? 'Offline'}, ${ZONE_LABEL[placement.zone]}${task ? `: ${task.title}` : ''}. Show details`;
   return (
     <div ref={el} className={`office-bot ${selected ? 'selected' : ''} ${bubble && !state.paused ? 'has-bubble' : ''}`} data-zone={placement.zone} data-activity={activity} data-bot={id}
       style={{ ['--c' as string]: a.color }}>
@@ -268,6 +274,7 @@ function OfficeBot({ state, id, index, n, placement, bubble, selected, onSelect 
       {state.paused && a.enabled && <span className="bot-status paused" aria-hidden>❚❚</span>}
       {!state.paused && activity === 'blocked' && <span className="bot-status blocked" aria-hidden>!</span>}
       {!state.paused && activity === 'stalled' && <span className="bot-status stalled" aria-hidden>z z</span>}
+      {!state.paused && placement.waitingForFounder && <span className="bot-status founder-wait" aria-hidden>⌛</span>}
       <button className="bot-hit" aria-label={label} aria-pressed={selected} onClick={onSelect}>
         <span className="sprite-wrap"><Sprite color={a.color} variant={index} eyes={EYE_COLOR[activity] ?? EYE_COLOR.idle} size={64} /></span>
         <span className="nametag"><span className="nametag-dot" />{a.realName ?? a.name}{a.realName && <> <span className="nick">({a.name})</span></>}</span>

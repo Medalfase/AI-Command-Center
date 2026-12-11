@@ -11,6 +11,7 @@ export type Command =
   | { type: 'create_task'; projectId: string; title: string; kind: WorkKind; priority: Priority; acceptance?: string; assignee?: string }
   | { type: 'assign_task'; taskId: string; assignee: string }
   | { type: 'backup_now' }
+  | { type: 'reject_simulated_approvals'; note?: string }
   | { type: 'comment_task'; taskId: string; text: string }
   | { type: 'set_dependencies'; taskId: string; dependsOn: string[] }
   | { type: 'update_task'; taskId: string; priority?: Priority; due?: string | null }

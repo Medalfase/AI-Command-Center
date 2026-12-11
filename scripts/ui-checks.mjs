@@ -281,6 +281,26 @@ try {
     const pendingAfter = Object.values((await api('/api/state')).state.approvals).filter((a) => a.status === 'pending').length;
     check('Inbox: approve with the keyboard', n > 0 && pendingAfter < pendingBefore, `${pendingBefore} → ${pendingAfter} pending`);
   }
+  // Backpressure: wait for the simulation to fill the inbox to the cap; it must stop there, and the office says why.
+  await api('/api/commands', { type: 'resume_all' });
+  const cap = (await api('/api/state')).engine.approvalCap;
+  let open = 0;
+  for (let i = 0; i < 160; i++) { open = Object.values((await api('/api/state')).state.approvals).filter((a) => a.status === 'pending').length; if (open >= cap) break; await sleep(500); }
+  await sleep(4000);
+  open = Object.values((await api('/api/state')).state.approvals).filter((a) => a.status === 'pending').length;
+  await go('mission', { settle: 2000 });
+  const banner = await evaluate(`document.querySelector('.founder-wait-banner')?.textContent ?? ''`);
+  check('Backpressure: open requests stop at the cap and the office says the team is waiting', open === cap && /waiting for you/.test(banner), `${open} open, cap ${cap}`);
+  // Inbox grouped by project and type; reject all simulated requests with two keyboard presses.
+  await api('/api/commands', { type: 'pause_all', reason: 'UI keyboard check' });
+  await go('inbox', { settle: 1500 });
+  const heads = await evaluate(`document.querySelectorAll('.inbox-group-head').length`);
+  const br = await tabTo(`e => e.classList.contains('bulk-reject-btn')`, 30);
+  if (br > 0) { await key('Enter', 'Enter', 13); await sleep(400); await key('Enter', 'Enter', 13); await sleep(1200); }
+  const after = (await api('/api/state')).state;
+  const leftSim = Object.values(after.approvals).filter((a) => a.status === 'pending' && a.source === 'simulated').length;
+  const rej = (await api('/api/events?q=Rejected%20in%20bulk&limit=50')).events.filter((e) => e.type === 'approval.resolved');
+  check('Inbox: grouped by project and type; "Reject all simulated requests" by keyboard, journaled as automated-check', heads > 0 && br > 0 && leftSim === 0 && rej.length > 0 && rej.every((e) => e.actor === 'automated-check' && e.payload.decision === 'rejected'), `${heads} groups, ${rej.length} rejected`);
   await api('/api/commands', { type: 'resume_all' });
 
   // History: search with the keyboard.

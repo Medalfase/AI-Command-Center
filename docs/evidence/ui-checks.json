@@ -1,9 +1,9 @@
 {
-  "ranAt": "2026-12-11T04:50:51.403Z",
+  "ranAt": "2026-12-11T04:55:56.574Z",
   "journal": "throwaway (temp folder, deleted after the run)",
   "commandActor": "automated-check",
   "reducedMotion": {
-    "runningAnimationsNormal": 18,
+    "runningAnimationsNormal": 10,
     "runningAnimationsReduced": 0,
     "mediaQueryMatched": true
   },
@@ -71,7 +71,7 @@
     {
       "name": "Office: open a bot's panel with the keyboard",
       "ok": true,
-      "detail": "25 Tab presses, panel shows \"ChatGPT (Atlas)\""
+      "detail": "26 Tab presses, panel shows \"ChatGPT (Atlas)\""
     },
     {
       "name": "Office: rooms are reachable by keyboard",
@@ -81,7 +81,7 @@
     {
       "name": "Office: the watchdog notices a stalled agent and it waits at the help desk",
       "ok": true,
-      "detail": "Prism, Stalled, Help desk (blocked or stalled): MIDI mapping prototype. Show details"
+      "detail": "Claude (Forge), Stalled, Help desk (blocked or stalled): MIDI mapping prototype. Show details"
     },
     {
       "name": "Office: the Founder's door opens the Inbox",
@@ -96,7 +96,7 @@
     {
       "name": "Office: give a bot a job with the keyboard (New task dialog, assignee preset)",
       "ok": true,
-      "detail": "T-AA04CA → designer, planned"
+      "detail": "T-106AFD → designer, planned"
     },
     {
       "name": "New task is journaled as the check harness (the Founder in real use), source live",
@@ -156,7 +156,7 @@
     {
       "name": "Board: reach a card by keyboard",
       "ok": true,
-      "detail": "20 Tab presses"
+      "detail": "19 Tab presses"
     },
     {
       "name": "Board: Enter opens the task with focus inside the dialog",
@@ -166,7 +166,7 @@
     {
       "name": "Board: move a card with the keyboard only",
       "ok": true,
-      "detail": "in_progress → planned"
+      "detail": "planned → backlog"
     },
     {
       "name": "Board: comment on a task with the keyboard; journaled as automated-check",
@@ -186,12 +186,22 @@
     {
       "name": "Inbox: approve with the keyboard",
       "ok": true,
-      "detail": "7 → 6 pending"
+      "detail": "5 → 4 pending"
+    },
+    {
+      "name": "Backpressure: open requests stop at the cap and the office says the team is waiting",
+      "ok": true,
+      "detail": "5 open, cap 5"
+    },
+    {
+      "name": "Inbox: grouped by project and type; \"Reject all simulated requests\" by keyboard, journaled as automated-check",
+      "ok": true,
+      "detail": "3 groups, 5 rejected"
     },
     {
       "name": "History: search the journal by keyboard",
       "ok": true,
-      "detail": "53 rows"
+      "detail": "61 rows"
     },
     {
       "name": "Settings: change an agent's permissions by keyboard; journaled as automated-check",
@@ -206,7 +216,7 @@
     {
       "name": "Settings: back up by keyboard; the file is in the data folder and the backup is journaled",
       "ok": true,
-      "detail": "backup-2026-12-11T04-52-06-834Z.json"
+      "detail": "backup-2026-12-11T04-57-25-018Z.json"
     },
     {
       "name": "Usage: $0 spent, hard $0 ceiling, every quota UNKNOWN, counts by type shown",
@@ -216,7 +226,7 @@
     {
       "name": "Workplace: open an agent's conversation by keyboard; every message is labeled SIMULATION",
       "ok": true,
-      "detail": "{\"title\":\"ChatGPT (Atlas)\",\"msgs\":125,\"sim\":125}"
+      "detail": "{\"title\":\"ChatGPT (Atlas)\",\"msgs\":70,\"sim\":70}"
     },
     {
       "name": "Focused controls show a visible focus ring",
@@ -226,7 +236,7 @@
     {
       "name": "No event in the check journal is attributed to the Founder",
       "ok": true,
-      "detail": "27 events recorded as automated-check, 0 as Founder"
+      "detail": "39 events recorded as automated-check, 0 as Founder"
     }
   ],
   "axe": {
@@ -250,5 +260,5 @@
     "light/settings": []
   },
   "founderEventsWritten": 0,
-  "automatedCheckEventsWritten": 27
+  "automatedCheckEventsWritten": 39
 }

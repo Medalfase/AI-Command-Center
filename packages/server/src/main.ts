@@ -23,6 +23,8 @@ try {
 const engine = new SimulationEngine(store, {
   tickMs: Number(process.env.ACC_TICK_MS ?? 2200), log: (m) => console.warn(m),
   // Now and then a simulated agent goes quiet, as if it crashed, so the watchdog has something real to notice.
+  // Agents stop starting new work while this many approval requests are open.
+  approvalCap: Number(process.env.ACC_APPROVAL_CAP ?? 5),
   stallChance: Number(process.env.ACC_STALL_CHANCE ?? 0.004), stallForMs: Number(process.env.ACC_STALL_FOR_MS ?? 75_000),
 });
 engine.start();
