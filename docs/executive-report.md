@@ -1,7 +1,7 @@
 # Executive report: AI Command Center
 
 **For:** Executive Director (ChatGPT) and the Founder · **From:** Claude, Chief Developer · **Date:** 2026-12-11 (updated)
-**Milestone:** M0 (Phase 0 audit) + M1 (Phase 1 vertical slice) + accessibility and provider-research follow-ups + virtual office (game-style Mission Control) + Phase 2 slice: read-only Knowledge screen + Phase 2 core (permissions, task rules, backups, health, usage, workplace) + Phase 2: GitHub, read-only · **Branches:** PRs 1 to 3 are merged into `main`. `phase-2-github-read` (this milestone) is open for the Founder's review.
+**Milestone:** M0 (Phase 0 audit) + M1 (Phase 1 vertical slice) + accessibility and provider-research follow-ups + virtual office (game-style Mission Control) + Phase 2 slice: read-only Knowledge screen + Phase 2 core (permissions, task rules, backups, health, usage, workplace) + Phase 2: GitHub, read-only + Phase 3 pilot plan (proposal) · **Branches:** PRs 1 to 3 are merged into `main`. `phase-2-github-read` is open for the Founder's review. `phase-3-live-pilot-plan` (docs only, a proposal) is open after it.
 
 ## Summary
 
@@ -41,6 +41,8 @@ Screenshots: `office-desktop`, `office-light-desktop`, `office-phone`, `give-a-j
 
 ![GitHub, read-only](screenshots/github-desktop.png)
 
+**New (Phase 3 plan, PROPOSAL): how the first live agent would work.** [docs/live-pilot-plan.md](live-pilot-plan.md) answers whether a hub where the Founder's AIs work for real can run at $0. Short answer: **yes for one agent, and Gemini is the clearest path**, using the official Antigravity CLI that comes with the Founder's personal Gemini Pro plan. Google's terms explicitly allow running it headless from another program, it keeps its own sign-in (the app holds no key or token), spending can be switched off at Google ("AI Credit Overages: Never"), and it reports remaining quota by script. The cost of $0 is privacy: Google may use and review what the agent sends, so pilot inputs are limited to non-sensitive text. Claude (Max plan) and ChatGPT (Plus) have possible routes with less clear terms and come later. The plan covers per-session approval, Pause All stopping a running session, usage read before and after each session, evidence, and the code that would be added (the simulation stays). Pricing and terms re-checked on official pages 2026-12-11. **Nothing was installed, no key created, no live session started.** Status: DOCUMENTED ONLY.
+
 Nothing is connected to any AI provider, nothing ran unattended outside this Mac, and **$0 was spent**.
 
 ## Evidence labels used in this report
@@ -55,7 +57,7 @@ Nothing is connected to any AI provider, nothing ran unattended outside this Mac
 | Item | State | Evidence |
 |---|---|---|
 | ADR 0001 (architecture), milestone plan | Done | DOCUMENTED ONLY |
-| Provider capability matrix, researched from official public docs (18 cited URLs, checked 2026-12-10, no sign-ins) | Done | DOCUMENTED ONLY. A second independent pass re-read the five key pages and confirmed them, with wording nuances noted. Anything unconfirmed stays UNKNOWN / TO VERIFY. |
+| Provider capability matrix, researched from official public docs (18 cited URLs, checked 2026-12-10, no sign-ins; key pages re-checked 2026-12-11) | Done | DOCUMENTED ONLY. A second independent pass re-read the five key pages and confirmed them, with wording nuances noted. Anything unconfirmed stays UNKNOWN / TO VERIFY. |
 | Append-only SQLite journal; state rebuilt by replay | Working | **VERIFIED** by tests. Also seen live: after a server restart the log reported `902 events (replayed)`. |
 | Task state machine (7 states, Blocked distinct, illegal moves refused with a reason) | Working | **VERIFIED** by tests |
 | Approvals as first-class records. Only the Founder can resolve them. Gated tasks cannot complete without approval. | Working | **VERIFIED** by tests. Approve and Reject-with-note were also clicked in the running UI. |
@@ -76,6 +78,7 @@ Nothing is connected to any AI provider, nothing ran unattended outside this Mac
 | Test actions never recorded as the Founder | Working | **VERIFIED** by 4 new tests and by `npm run check:ui`. The UI check now builds the app and runs its own server on a throwaway journal in a temp folder. That server records every command as `automated-check`, never as the Founder. The last run wrote 7 `automated-check` events and 0 Founder events. History and the activity stream label these AUTOMATED CHECK. |
 | Knowledge screen: 5 vaults, read-only ([ADR 0002](adr/0002-knowledge-sources.md)) | Working | **VERIFIED** by 18 tests on made-up vaults and by `npm run check:ui`: each vault is its own panel, Music Central first; nothing outside the allowed files is read (no `.git`, `.obsidian`, `node_modules`, `var/`, symlinks, code, secret-named files); vault files and `.git` are byte-for-byte unchanged after a read; a nested vault is listed once; a note with a secret-like value stops its whole vault; Revoke and Connect work by keyboard, are journaled, and revoking deletes the local index; axe 0 violations, dark and light. |
 | Knowledge on the real vaults | Read | Counts only. Music Central Intelligence: 11 projects, 3 executive reports, no `founder/DECISION_QUEUE.md` in this copy (shown as missing). Vault (Desktop): 48 notes. GitHub folder: 0 notes of its own (only the nested Auto-Mixing vault, listed separately). Music Transcriber: 22 notes. **Auto-Mixing Co-Pilot: stopped**, because 1 note has number runs shaped like payment card numbers. Nothing from it is shown or indexed; it needs a Founder look. The index is cached only in the git-ignored `data/` folder. |
+| Live pilot plan ([doc](live-pilot-plan.md)) | Proposal | DOCUMENTED ONLY. Prices and terms from 16 official pages read 2026-12-11; anything unconfirmed is TO VERIFY. Nothing was installed or run. |
 | GitHub, read-only ([ADR 0004](adr/0004-github-read-only.md)) | Working | **VERIFIED** by 8 tests on made-up repositories and by `npm run check:ui` (99 tests in all; 51/51 UI checks; axe 0 violations on 20 screen and theme combinations). Every call is `gh api --method GET` on an allowlisted path with no body or extra flag; 20 write or off-list attempts are refused before `gh` starts; the source has no other method and never asks for the token. The list opens no repository. Only a listed repository can be connected; status is read for connected repositories only; revoking deletes the cached status. Only the repository name and access are journaled. An automated check is never recorded as the Founder. Secret-looking text is hidden. Connect, Revoke and reaching the screen work by keyboard. |
 | GitHub on the real account | Read once, by me, outside the app | Counts only: the sign-in lists 14 repositories (12 private). To confirm the real answers parse, I read the status of this project's own repository once: last commit `ef03791` on `main`, 1 open pull request, no checks. **No repository is connected in the app; connecting is the Founder's click.** Nothing was written to GitHub by the app. |
 | Freshness of the copies | Warned | Music Central: on branch `ccr-5504c5a0-y443uk` at 217baaf (2026-12-05 local), not `main`; `main` is 24 commits ahead as of the last fetch (2026-12-10); 4 uncommitted changes. Music Transcriber: also on a side branch, with warnings shown. I did not update any copy. |
@@ -134,12 +137,12 @@ The journal is append-only, so nothing was edited or deleted. Two correction eve
 
 ## Risks and open issues
 
-1. **A $0 live pilot looks possible but is not confirmed** (weakness W1). From official docs, as a proposal:
-   - **Google (Antigravity CLI):** the clearest. Its terms explicitly permit headless use from another harness. This depends on the Founder's Gemini tier being a personal (non-Workspace) plan.
-   - **Claude Code (`claude -p`):** possible, but Anthropic's Consumer Terms and the "ordinary use" wording are ambiguous for a personal orchestrator.
-   - **OpenAI (Codex):** least clear. OpenAI steers automation to paid API keys.
-   - Details and sources are in the capability matrix.
-   - A safety trap to design for: an API key in the environment silently switches Claude Code to paid API billing.
+1. **A $0 live agent looks possible; not yet tried** (weakness W1). Re-checked 2026-12-11 on official pages, details in the [pilot plan](live-pilot-plan.md):
+   - **Google (Antigravity CLI on Gemini Pro):** the clearest. Its terms permit headless use from another harness. $0 if overages are set to Never. Prompts may be used and reviewed by Google unless the Founder opts out.
+   - **Gemini API free tier:** possible fallback, but it needs an API key the app must hold, free content is used for training with human review, and two free models become paid after 2026-12-31.
+   - **Claude Code (`claude -p`) on Max:** draws on plan limits. Anthropic now says plan limits assume "ordinary, individual usage of Claude Code and the Agent SDK", but product builders should use API keys: still a judgment call. Max also includes $100/month of API credits for `claude -p` with a key; overrun behavior is TO VERIFY.
+   - **OpenAI (Codex on Plus):** least clear. OpenAI recommends API keys for automation.
+   - Safety traps designed for: an API key in the environment switches Claude Code to paid billing; `--bare` mode ignores the plan sign-in.
 2. **The phone companion needs an auth design before any remote access** (W6). Today the server only listens on 127.0.0.1.
 3. **Quota visibility.** Consumer plans may never report remaining quota. In that case the design keeps all unattended work off.
 4. **The simulation can pile up approvals.** That is intended, because only the Founder approves, but the demo needs the Founder to click through the inbox to keep flowing.
@@ -181,4 +184,4 @@ That accepts ADR 0001, 0002 and 0003 as the current design. `npm test` on `main`
 5. **Phase 2 core:** PR 3 merged; ADR 0003 accepted. Try Settings, Workplace and Usage in the demo.
    - The demo has 154 simulated approval requests waiting from before the cap existed. They are harmless. New ones stop at 5. You can clear them with "Reject all simulated requests" in the Inbox (your click), or leave them.
 6. **GitHub, read-only:** review the pull request for `phase-2-github-read` and accept ADR 0004. Then open GitHub in the demo and connect the repositories you want to see in Projects.
-7. **Phase 3 direction (later, no action now):** with a personal Gemini Pro plan, my proposal for a first live pilot is Google, after re-checking its terms.
+7. **Phase 3, first live agent:** read [the pilot plan](live-pilot-plan.md) and approve it, change it, or pick another option. If approved, I build the live adapter against a fake CLI only (no install, no live call) and bring it as a PR. Installing and signing in to the Antigravity CLI, setting overages to Never, the training opt-out, and approving each session stay yours.

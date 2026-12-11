@@ -42,6 +42,15 @@ Pilot shape for every provider:
 
 **Recommendation:** keep Phase 1–2 in simulation. When Phase 3 is approved, pilot **one** provider first. Google is the cleanest on terms, if the plan qualifies. Each session gets its own Founder approval, and the dashboard shows the provider-reported quota next to our own observed counts.
 
+## Update 2026-12-11 (re-check for the pilot plan)
+
+Re-read on official pages for [live-pilot-plan.md](live-pilot-plan.md), which has the full citations. Changes and additions to the above:
+
+- **Gemini API free tier** (pages now redirect to aistudio.google.com): free models include Gemini 4 Hydrogen; Gemini 3.8 and 3.6 Flash are free only through 2026-12-31. Free tier needs no billing account. Free content is used to improve Google products and may be read by human reviewers. Text-model free limits are shown only in AI Studio.
+- **Antigravity:** quotas still have no numbers; `agy usage --json` (v1.5.22+) reports what is left and the reset time. Terms still permit headless use and calling from another harness, and prohibit using its tokens outside the official runtime. Consumer Interactions may be used to improve products and reviewed.
+- **Claude:** the legal page now says plan limits "assume ordinary, individual usage of Claude Code and the Agent SDK", while product builders should use API keys. `claude -p` is the Agent SDK via the CLI. Max includes $100/month of API credits that cover `claude -p` with a key from a linked Console organization; with plan sign-in, `claude -p` draws on plan limits. `--bare` is still planned to become the default for `-p`. Still no free API tier.
+- **OpenAI:** Codex is included in Free, Go and Plus. `codex exec` reuses the saved sign-in, but API keys "are still the recommended default for automation". The API rate-limits page lists a "Free" tier with a $100/month limit; whether it works without buying credits is TO VERIFY.
+
 ## Sources (all checked 2026-12-10)
 
 1. Claude Code headless mode: https://code.claude.com/docs/en/headless
