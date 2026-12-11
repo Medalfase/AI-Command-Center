@@ -18,6 +18,7 @@ export function initialState(): State {
     approvalOrder: [],
     messages: [],
     usage: {},
+    usageByProject: {},
     scopes: {},
     lastSeen: {},
     stalled: {},
@@ -143,8 +144,15 @@ export function reduce(state: State, e: JournalEvent): State {
       const u = s.usage[e.payload.agentId] ?? { requests: 0, durationMs: 0, tokens: null, costUsd: 0 };
       const tokens =
         e.payload.tokens === null ? u.tokens : (u.tokens ?? 0) + e.payload.tokens;
+      const pid = e.payload.projectId;
+      const pu = pid ? (s.usageByProject?.[pid] ?? { requests: 0, durationMs: 0, tokens: null, costUsd: 0 }) : undefined;
+      const usageByProject = pid && pu ? { ...(s.usageByProject ?? {}), [pid]: {
+        requests: pu.requests + e.payload.requests, durationMs: pu.durationMs + e.payload.durationMs,
+        tokens: e.payload.tokens === null ? pu.tokens : (pu.tokens ?? 0) + e.payload.tokens, costUsd: pu.costUsd + e.payload.costUsd,
+      } } : s.usageByProject;
       return {
         ...s,
+        usageByProject,
         spentUsd: s.spentUsd + e.payload.costUsd,
         usage: {
           ...s.usage,

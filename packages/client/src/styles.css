@@ -780,7 +780,7 @@ select { height: 38px; padding: 0 10px; border-radius: 10px; background: var(--s
 .ks-list li { padding: 10px 12px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--line); overflow-wrap: anywhere; }
 .ks-files { margin: 0; padding-left: 18px; }
 .tiny { font-size: 11px; }
-@media (max-width: 900px) { .tabbar { grid-template-columns: repeat(6, 1fr); } .ks { padding: 14px; } }
+@media (max-width: 900px) { .tabbar { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(68px, 1fr); overflow-x: auto; scrollbar-width: none; } .ks { padding: 14px; } }
 
 .ks-state { font: 700 11px var(--mono); padding: 3px 9px; border-radius: 6px; letter-spacing: .03em; text-transform: uppercase; }
 .ks-state.st-read { color: var(--ok); background: color-mix(in oklab, var(--ok) 14%, transparent); }
@@ -862,3 +862,47 @@ select { height: 38px; padding: 0 10px; border-radius: 10px; background: var(--s
 .backup-list li { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 6px 10px; border-radius: 8px; background: var(--surface-2); }
 .restore-help { margin-top: 8px; }
 .restore-help summary { cursor: pointer; font-size: 13px; }
+
+/* Usage & Operations */
+.usage, .workplace { display: grid; gap: 18px; max-width: 1240px; }
+.ops-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+.tile { display: grid; gap: 4px; padding: 14px 16px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); box-shadow: inset 0 -4px 0 var(--surface-3); }
+.tile-k { font: 650 11px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.tile-v { font: 800 28px var(--mono); letter-spacing: -.02em; }
+.tile-s { font-size: 12.5px; color: var(--muted); }
+.tile.t-money .tile-v { color: var(--ok); }
+.tile.t-lock { border-color: color-mix(in oklab, var(--warn) 40%, transparent); }
+.usage-grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 14px; align-items: start; }
+.usage-grid > section:first-child { grid-column: 1 / -1; }
+.usage-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.usage-table th, .usage-table td { text-align: left; padding: 8px 10px 8px 0; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.usage-table thead th { font: 650 11px var(--mono); letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+.panel:has(.usage-table) { overflow-x: auto; }
+.bar-cell { position: relative; display: inline-flex; align-items: center; min-width: 120px; font-variant-numeric: tabular-nums; }
+.bar-cell .bar { position: absolute; left: 0; top: 50%; height: 8px; transform: translateY(-50%); border-radius: 3px; background: color-mix(in oklab, var(--c, var(--accent)) 30%, transparent); z-index: 0; }
+.bar-cell { padding-left: 4px; }
+.proj-usage, .type-counts { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+.proj-usage .bar-cell { width: 100%; margin-top: 4px; font-size: 12.5px; }
+.type-counts { gap: 4px; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+.type-counts li { display: flex; justify-content: space-between; gap: 8px; padding: 3px 8px; border-radius: 6px; background: var(--surface-2); }
+/* Workplace */
+.wp { display: grid; grid-template-columns: 280px 1fr; gap: 14px; min-height: 520px; }
+.wp-channels { display: grid; align-content: start; gap: 6px; }
+.wp-ch { --c: var(--accent); display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.wp-ch.on { border-color: var(--c); background: color-mix(in oklab, var(--c) 12%, var(--surface)); }
+.wp-hash { width: 26px; text-align: center; font: 800 18px var(--mono); color: var(--muted); }
+.wp-log { display: grid; grid-template-rows: auto 1fr auto; gap: 8px; padding: 14px; border-radius: 14px; border: 1px solid var(--line); background:
+  repeating-linear-gradient(0deg, transparent 0 31px, color-mix(in oklab, var(--line) 50%, transparent) 31px 32px), var(--surface); min-width: 0; }
+.wp-title { font-size: 15px; }
+.wp-msgs { list-style: none; padding: 0 4px 0 0; margin: 0; display: grid; align-content: start; gap: 10px; max-height: 560px; overflow-y: auto; }
+.wp-msg { display: flex; gap: 10px; }
+.wp-av { flex: 0 0 38px; height: 38px; display: grid; place-items: center; border-radius: 10px; background: color-mix(in oklab, var(--c) 16%, var(--surface-2)); }
+.wp-body { min-width: 0; padding: 8px 12px; border-radius: 4px 14px 14px 14px; background: var(--surface-2); border: 1px solid color-mix(in oklab, var(--c) 30%, var(--line)); }
+.wp-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.wp-text { margin: 4px 0 0; font-size: 13.5px; line-height: 1.45; overflow-wrap: anywhere; }
+@media (max-width: 900px) {
+  .usage-grid, .wp { grid-template-columns: 1fr; }
+  .wp-channels { grid-auto-flow: column; grid-auto-columns: max-content; overflow-x: auto; padding-bottom: 4px; }
+  .wp-ch .health { display: none; }
+  .wp-msgs { max-height: 60vh; }
+}

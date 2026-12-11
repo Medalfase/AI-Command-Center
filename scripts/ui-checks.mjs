@@ -89,7 +89,7 @@ try {
   await go('mission');
   const skip = await tabTo('e => e.matches(".skip-link")', 2);
   check('Skip link is the first Tab stop', skip === 1);
-  for (const [hash, label] of [['board', 'Board'], ['inbox', 'Inbox'], ['history', 'History'], ['knowledge', 'Knowledge'], ['settings', 'Settings'], ['mission', 'Mission Control']]) {
+  for (const [hash, label] of [['board', 'Board'], ['inbox', 'Inbox'], ['workplace', 'Workplace'], ['history', 'History'], ['knowledge', 'Knowledge'], ['usage', 'Usage & Operations'], ['settings', 'Settings'], ['mission', 'Mission Control']]) {
     await go('mission', { settle: 1500 });
     const n = await tabTo(`e => e.matches('.sidebar a[href="#${hash}"]')`);
     if (n > 0) { await key('Enter', 'Enter', 13); await sleep(400); }
@@ -313,6 +313,18 @@ try {
   const bev = (await api('/api/events?q=backup.created&limit=5')).events.filter((e) => e.type === 'backup.created');
   check('Settings: back up by keyboard; the file is in the data folder and the backup is journaled', bk > 0 && backups.backups.length === 1 && bev[0]?.actor === 'automated-check', backups.backups[0]?.file ?? 'none');
 
+  // Usage & Operations: $0 spent, a $0 ceiling, UNKNOWN quota for every agent, counts from the journal.
+  await go('usage', { settle: 2500 });
+  const u = await evaluate(`JSON.stringify({ spent: document.querySelector('.t-money .tile-v')?.textContent, ceiling: document.querySelector('.t-lock .tile-v')?.textContent, unknown: [...document.querySelectorAll('.usage-table .unknown')].filter(e => e.textContent === 'UNKNOWN').length, rows: document.querySelectorAll('.usage-table tbody tr').length, types: document.querySelectorAll('.type-counts li').length })`).then(JSON.parse);
+  check('Usage: $0 spent, hard $0 ceiling, every quota UNKNOWN, counts by type shown', u.spent === '$0.00' && /^\$0\.00/.test(u.ceiling) && u.unknown === u.rows && u.rows === 4 && u.types > 3, JSON.stringify(u));
+
+  // Workplace: pick an agent's conversation with the keyboard; every message is marked SIMULATION.
+  await go('workplace', { settle: 2000 });
+  const wc = await tabTo(`e => e.classList.contains('wp-ch') && e.textContent.includes('Atlas')`, 40);
+  if (wc > 0) { await key('Enter', 'Enter', 13); await sleep(600); }
+  const wp = await evaluate(`JSON.stringify({ title: document.querySelector('.wp-title')?.textContent, msgs: document.querySelectorAll('.wp-msg').length, sim: document.querySelectorAll('.wp-msg .tag-sim').length })`).then(JSON.parse);
+  check('Workplace: open an agent\'s conversation by keyboard; every message is labeled SIMULATION', wc > 0 && /Atlas/.test(wp.title) && wp.msgs > 0 && wp.sim === wp.msgs, JSON.stringify(wp));
+
   // Visible focus indicator on a focused control.
   await go('mission', { settle: 1500 });
   await tabTo('e => e.classList.contains("pause-btn")');
@@ -323,7 +335,7 @@ try {
   // Contrast is judged on settled UI: cards that arrive live fade in over 0.35 s, and axe
   // would otherwise measure them half-transparent. Reduced motion makes entry instant.
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
-  const views = ['mission', 'mission:professional', 'board', 'inbox', 'history', 'knowledge', 'settings'];
+  const views = ['mission', 'mission:professional', 'board', 'inbox', 'workplace', 'history', 'knowledge', 'usage', 'settings'];
   for (const theme of ['dark', 'light']) {
     for (const v of views) {
       const [hash, mode = 'lively'] = v.split(':');

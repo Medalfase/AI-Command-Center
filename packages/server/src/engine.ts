@@ -145,9 +145,9 @@ export class SimulationEngine {
     });
   }
 
-  #usage(agent: Agent): EventDraft {
+  #usage(agent: Agent, projectId?: string): EventDraft {
     return this.#d(agent, 'usage.recorded', {
-      agentId: agent.id, requests: 1, durationMs: 400 + Math.floor(this.#rng() * 2000), tokens: null, costUsd: agent.costPerRequestUsd,
+      agentId: agent.id, projectId, requests: 1, durationMs: 400 + Math.floor(this.#rng() * 2000), tokens: null, costUsd: agent.costPerRequestUsd,
     });
   }
 
@@ -205,7 +205,7 @@ export class SimulationEngine {
   #review(s: State, t: Task): EventDraft[] {
     const r = s.agents[t.reviewer!];
     const passes = this.#rng() < 0.75;
-    const d: EventDraft[] = [this.#d(r, 'agent.activity', { agentId: r.id, activity: 'reviewing', taskId: t.id }), this.#usage(r)];
+    const d: EventDraft[] = [this.#d(r, 'agent.activity', { agentId: r.id, activity: 'reviewing', taskId: t.id }), this.#usage(r, t.projectId)];
     if (!passes) {
       d.push(
         this.#msg(r, `Requested changes on “${t.title}”: one acceptance check is not met yet.`, t.id),
@@ -242,7 +242,7 @@ export class SimulationEngine {
 
   #work(s: State, t: Task): EventDraft[] {
     const a = s.agents[t.assignee!];
-    const d: EventDraft[] = [this.#d(a, 'agent.activity', { agentId: a.id, activity: ACTIVITY_FOR[t.kind], taskId: t.id }), this.#usage(a)];
+    const d: EventDraft[] = [this.#d(a, 'agent.activity', { agentId: a.id, activity: ACTIVITY_FOR[t.kind], taskId: t.id }), this.#usage(a, t.projectId)];
     if (this.#rng() < 0.05) {
       const reason = this.#pickOne(BLOCK_REASONS);
       d.push(
@@ -284,7 +284,7 @@ export class SimulationEngine {
     const reviewer = reviewers.length ? this.#pickOne(reviewers) : undefined;
     return [
       this.#d(planner, 'agent.activity', { agentId: planner.id, activity: 'planning', taskId: t.id }),
-      this.#usage(planner),
+      this.#usage(planner, t.projectId),
       this.#d(planner, 'task.assigned', { taskId: t.id, assignee: worker.id, reviewer: reviewer?.id }),
       this.#d(planner, 'task.moved', { taskId: t.id, from: 'planned', to: 'in_progress' }),
       this.#d(worker, 'agent.activity', { agentId: worker.id, activity: ACTIVITY_FOR[t.kind], taskId: t.id }),
@@ -295,7 +295,7 @@ export class SimulationEngine {
   #plan(t: Task, planner: Agent): EventDraft[] {
     return [
       this.#d(planner, 'agent.activity', { agentId: planner.id, activity: 'planning', taskId: t.id }),
-      this.#usage(planner),
+      this.#usage(planner, t.projectId),
       this.#d(planner, 'task.moved', { taskId: t.id, from: 'backlog', to: 'planned' }),
       this.#msg(planner, `Planned “${t.title}” with acceptance criteria.`, t.id),
     ];

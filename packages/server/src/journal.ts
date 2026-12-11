@@ -71,6 +71,15 @@ export class Journal {
     return (this.db.prepare(sql).all(...args) as unknown as Row[]).map(toEvent);
   }
 
+  /** Observed counts for the Usage & Operations screen. */
+  stats() {
+    const group = (col: 'type' | 'source' | 'actor') => (this.db.prepare(`SELECT ${col} AS k, COUNT(*) AS n FROM events GROUP BY ${col} ORDER BY n DESC`).all() as { k: string; n: number }[]).map((r) => ({ key: r.k, n: Number(r.n) }));
+    const span = this.db.prepare('SELECT MIN(ts) AS first, MAX(ts) AS last, COUNT(*) AS n FROM events').get() as { first: string | null; last: string | null; n: number };
+    const since = new Date(Date.now() - 3_600_000).toISOString();
+    const lastHour = Number((this.db.prepare('SELECT COUNT(*) AS n FROM events WHERE ts >= ?').get(since) as { n: number }).n);
+    return { total: Number(span.n), first: span.first, last: span.last, lastHour, byType: group('type'), bySource: group('source'), byActor: group('actor') };
+  }
+
   close() { this.db.close(); }
 }
 

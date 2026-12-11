@@ -11,7 +11,7 @@ import { listBackups, writeBackup } from './backup.ts';
 
 const MIME: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png' };
 
-export function createApp(store: Store, engine: SimulationEngine | undefined, staticDir?: string, opts: { commandActor?: CommandActor; knowledgeConfig?: string; knowledgeCache?: string; backupDir?: string } = {}) {
+export function createApp(store: Store, engine: SimulationEngine | undefined, staticDir?: string, opts: { commandActor?: CommandActor; knowledgeConfig?: string; knowledgeCache?: string; backupDir?: string; stallMs?: number } = {}) {
   const sourceLookup = (id: string) => (opts.knowledgeConfig ? loadSources(opts.knowledgeConfig).find((s) => s.id === id) : undefined);
   // Revoking or limiting a vault removes its local index straight away.
   store.subscribe((e) => { if (e.type === 'knowledge.access' && e.payload.access !== 'read') dropCache(opts.knowledgeCache, e.payload.sourceId); });
@@ -62,6 +62,17 @@ export function createApp(store: Store, engine: SimulationEngine | undefined, st
       if (url.pathname === '/api/knowledge' && req.method === 'GET') {
         // Read-only, on request. Nothing from a vault is journaled.
         return json(res, 200, { sources: opts.knowledgeConfig ? readAll(opts.knowledgeConfig, { state: store.state, cacheDir: opts.knowledgeCache, refresh: url.searchParams.has('refresh') }) : [] });
+      }
+      if (url.pathname === '/api/ops' && req.method === 'GET') {
+        // Observed facts only: counts from the journal and what this server is doing.
+        const backups = opts.backupDir ? listBackups(opts.backupDir) : [];
+        return json(res, 200, {
+          journal: store.journal.stats(),
+          engine: { running: engine?.running ?? false, tickMs: engine?.tickMs ?? null, mode: 'simulation' },
+          watchdog: { stallMs: opts.stallMs ?? null },
+          lastBackup: backups[0] ?? null,
+          providersConnected: 0,
+        });
       }
       if (url.pathname === '/api/backups' && req.method === 'GET') {
         return json(res, 200, { dir: opts.backupDir ?? null, backups: opts.backupDir ? listBackups(opts.backupDir) : [] });

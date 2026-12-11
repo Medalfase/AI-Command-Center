@@ -1,9 +1,9 @@
 {
-  "ranAt": "2026-12-11T04:41:55.813Z",
+  "ranAt": "2026-12-11T04:45:52.847Z",
   "journal": "throwaway (temp folder, deleted after the run)",
   "commandActor": "automated-check",
   "reducedMotion": {
-    "runningAnimationsNormal": 12,
+    "runningAnimationsNormal": 18,
     "runningAnimationsReduced": 0,
     "mediaQueryMatched": true
   },
@@ -24,19 +24,29 @@
       "detail": "4 Tab presses"
     },
     {
-      "name": "Reach History by keyboard",
+      "name": "Reach Workplace by keyboard",
       "ok": true,
       "detail": "5 Tab presses"
     },
     {
-      "name": "Reach Knowledge by keyboard",
+      "name": "Reach History by keyboard",
       "ok": true,
       "detail": "6 Tab presses"
     },
     {
-      "name": "Reach Settings by keyboard",
+      "name": "Reach Knowledge by keyboard",
       "ok": true,
       "detail": "7 Tab presses"
+    },
+    {
+      "name": "Reach Usage & Operations by keyboard",
+      "ok": true,
+      "detail": "8 Tab presses"
+    },
+    {
+      "name": "Reach Settings by keyboard",
+      "ok": true,
+      "detail": "9 Tab presses"
     },
     {
       "name": "Reach Mission Control by keyboard",
@@ -61,7 +71,7 @@
     {
       "name": "Office: open a bot's panel with the keyboard",
       "ok": true,
-      "detail": "23 Tab presses, panel shows \"ChatGPT (Atlas)\""
+      "detail": "25 Tab presses, panel shows \"ChatGPT (Atlas)\""
     },
     {
       "name": "Office: rooms are reachable by keyboard",
@@ -86,7 +96,7 @@
     {
       "name": "Office: give a bot a job with the keyboard (New task dialog, assignee preset)",
       "ok": true,
-      "detail": "T-2B86C6 → designer, planned"
+      "detail": "T-A8913F → designer, planned"
     },
     {
       "name": "New task is journaled as the check harness (the Founder in real use), source live",
@@ -146,7 +156,7 @@
     {
       "name": "Board: reach a card by keyboard",
       "ok": true,
-      "detail": "17 Tab presses"
+      "detail": "20 Tab presses"
     },
     {
       "name": "Board: Enter opens the task with focus inside the dialog",
@@ -156,7 +166,7 @@
     {
       "name": "Board: move a card with the keyboard only",
       "ok": true,
-      "detail": "in_progress → planned"
+      "detail": "planned → backlog"
     },
     {
       "name": "Board: comment on a task with the keyboard; journaled as automated-check",
@@ -176,12 +186,12 @@
     {
       "name": "Inbox: approve with the keyboard",
       "ok": true,
-      "detail": "8 → 7 pending"
+      "detail": "7 → 6 pending"
     },
     {
       "name": "History: search the journal by keyboard",
       "ok": true,
-      "detail": "51 rows"
+      "detail": "44 rows"
     },
     {
       "name": "Settings: change an agent's permissions by keyboard; journaled as automated-check",
@@ -196,7 +206,17 @@
     {
       "name": "Settings: back up by keyboard; the file is in the data folder and the backup is journaled",
       "ok": true,
-      "detail": "backup-2026-12-11T04-43-06-391Z.json"
+      "detail": "backup-2026-12-11T04-47-07-871Z.json"
+    },
+    {
+      "name": "Usage: $0 spent, hard $0 ceiling, every quota UNKNOWN, counts by type shown",
+      "ok": true,
+      "detail": "{\"spent\":\"$0.00\",\"ceiling\":\"$0.00 🔒\",\"unknown\":4,\"rows\":4,\"types\":21}"
+    },
+    {
+      "name": "Workplace: open an agent's conversation by keyboard; every message is labeled SIMULATION",
+      "ok": true,
+      "detail": "{\"title\":\"ChatGPT (Atlas)\",\"msgs\":114,\"sim\":114}"
     },
     {
       "name": "Focused controls show a visible focus ring",
@@ -214,15 +234,19 @@
     "dark/mission:professional": [],
     "dark/board": [],
     "dark/inbox": [],
+    "dark/workplace": [],
     "dark/history": [],
     "dark/knowledge": [],
+    "dark/usage": [],
     "dark/settings": [],
     "light/mission": [],
     "light/mission:professional": [],
     "light/board": [],
     "light/inbox": [],
+    "light/workplace": [],
     "light/history": [],
     "light/knowledge": [],
+    "light/usage": [],
     "light/settings": []
   },
   "founderEventsWritten": 0,

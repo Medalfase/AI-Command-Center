@@ -209,7 +209,7 @@ interface EventPayloads {
   'approval.requested': { approval: Omit<Approval, 'status' | 'resolvedAt' | 'note'> };
   'approval.resolved': { approvalId: string; decision: 'approved' | 'rejected'; note?: string };
   'message.sent': { message: Message };
-  'usage.recorded': { agentId: string; requests: number; durationMs: number; tokens: number | null; costUsd: number };
+  'usage.recorded': { agentId: string; requests: number; durationMs: number; tokens: number | null; costUsd: number; projectId?: string };
   /** The watchdog saw an agent with work stop showing signs of life, or come back. */
   'agent.health': { agentId: string; status: 'stalled' | 'recovered'; reason: string };
   /** The Founder backed up the journal and settings to a local file. */
@@ -253,6 +253,8 @@ export interface State {
   approvalOrder: string[];
   messages: Message[];
   usage: Record<string, Usage>;
+  /** The same usage, by project (only events that name a project). */
+  usageByProject: Record<string, Usage>;
   /** Founder-set permissions by agent id. Missing = the default scope (see scopeOf). */
   scopes: Record<string, AgentScope>;
   paused: boolean;
