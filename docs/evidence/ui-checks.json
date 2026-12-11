@@ -1,9 +1,9 @@
 {
-  "ranAt": "2026-12-11T04:30:39.490Z",
+  "ranAt": "2026-12-11T04:36:37.381Z",
   "journal": "throwaway (temp folder, deleted after the run)",
   "commandActor": "automated-check",
   "reducedMotion": {
-    "runningAnimationsNormal": 16,
+    "runningAnimationsNormal": 14,
     "runningAnimationsReduced": 0,
     "mediaQueryMatched": true
   },
@@ -81,7 +81,7 @@
     {
       "name": "Office: give a bot a job with the keyboard (New task dialog, assignee preset)",
       "ok": true,
-      "detail": "T-D2357D → designer, in_progress"
+      "detail": "T-FE8557 → designer, planned"
     },
     {
       "name": "New task is journaled as the check harness (the Founder in real use), source live",
@@ -141,7 +141,7 @@
     {
       "name": "Board: reach a card by keyboard",
       "ok": true,
-      "detail": "14 Tab presses"
+      "detail": "18 Tab presses"
     },
     {
       "name": "Board: Enter opens the task with focus inside the dialog",
@@ -151,7 +151,12 @@
     {
       "name": "Board: move a card with the keyboard only",
       "ok": true,
-      "detail": "backlog → planned"
+      "detail": "in_progress → planned"
+    },
+    {
+      "name": "Board: comment on a task with the keyboard; journaled as automated-check",
+      "ok": true,
+      "detail": "1 comments"
     },
     {
       "name": "Board: Escape closes the dialog and returns focus to the card",
@@ -159,14 +164,19 @@
       "detail": ""
     },
     {
+      "name": "Board: a task waiting on another shows why and cannot start",
+      "ok": true,
+      "detail": "🔒 Waiting on “Dep check first” (backlog)"
+    },
+    {
       "name": "Inbox: approve with the keyboard",
       "ok": true,
-      "detail": "8 → 7 pending"
+      "detail": "7 → 6 pending"
     },
     {
       "name": "History: search the journal by keyboard",
       "ok": true,
-      "detail": "47 rows"
+      "detail": "49 rows"
     },
     {
       "name": "Settings: change an agent's permissions by keyboard; journaled as automated-check",
@@ -186,7 +196,7 @@
     {
       "name": "No event in the check journal is attributed to the Founder",
       "ok": true,
-      "detail": "21 events recorded as automated-check, 0 as Founder"
+      "detail": "26 events recorded as automated-check, 0 as Founder"
     }
   ],
   "axe": {
@@ -206,5 +216,5 @@
     "light/settings": []
   },
   "founderEventsWritten": 0,
-  "automatedCheckEventsWritten": 21
+  "automatedCheckEventsWritten": 26
 }

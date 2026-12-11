@@ -90,6 +90,19 @@ export function reduce(state: State, e: JournalEvent): State {
     }
     case 'task.progress':
       return patchTask(s, e.payload.taskId, { progress: Math.max(0, Math.min(100, e.payload.progress)) }, e.ts);
+    case 'task.commented': {
+      const t = s.tasks[e.payload.taskId];
+      if (!t) return s;
+      return patchTask(s, t.id, { comments: [...(t.comments ?? []), e.payload.comment] }, e.ts);
+    }
+    case 'task.dependencies_set':
+      return patchTask(s, e.payload.taskId, { dependsOn: e.payload.dependsOn }, e.ts);
+    case 'task.updated': {
+      const patch: Partial<Task> = {};
+      if (e.payload.priority) patch.priority = e.payload.priority;
+      if (e.payload.due !== undefined) patch.due = e.payload.due ?? undefined;
+      return patchTask(s, e.payload.taskId, patch, e.ts);
+    }
     case 'evidence.added': {
       const t = s.tasks[e.payload.taskId];
       if (!t) return s;

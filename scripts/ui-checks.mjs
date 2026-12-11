@@ -228,13 +228,34 @@ try {
     const dialog = await evaluate(`!!document.querySelector('[role=dialog]') && document.querySelector('[role=dialog]').contains(document.activeElement)`);
     check('Board: Enter opens the task with focus inside the dialog', dialog);
     const target = TARGET[movable.status];
-    const m = await tabTo(`e => e.classList.contains('move-btn') && e.textContent.trim() === '${target}'`, 20);
+    const m = await tabTo(`e => e.classList.contains('move-btn') && e.textContent.trim() === '${target}'`, 40);
     if (m > 0) { await key('Enter', 'Enter', 13); await sleep(800); }
     const after = (await api('/api/state')).state.tasks[movable.id].status;
     check('Board: move a card with the keyboard only', m > 0 && after !== movable.status, `${movable.status} → ${after}`);
+    const ct = await tabTo(`e => e.tagName === 'TEXTAREA' && e.getAttribute('aria-label') === 'Comment'`, 60);
+    for (const ch of 'ok') await key(ch, `Key${ch.toUpperCase()}`, ch.toUpperCase().charCodeAt(0));
+    const cb = await tabTo(`e => e.classList.contains('comment-btn')`, 3);
+    if (cb > 0) { await key('Enter', 'Enter', 13); await sleep(800); }
+    const cm = (await api('/api/state')).state.tasks[movable.id].comments ?? [];
+    check('Board: comment on a task with the keyboard; journaled as automated-check', ct > 0 && cm.length === 1 && cm[0].text === 'ok' && cm[0].by === 'automated-check', `${cm.length} comments`);
     await key('Escape', 'Escape', 27); await sleep(300);
     const back = await evaluate(`!document.querySelector('[role=dialog]') && document.activeElement?.classList.contains('card-hit')`);
     check('Board: Escape closes the dialog and returns focus to the card', back);
+  }
+
+  // Dependencies: a task that waits on an unfinished one says so on the Board and cannot start.
+  {
+    const s0 = (await api('/api/state')).state;
+    const p0 = s0.projectOrder[0];
+    for (const title of ['Dep check first', 'Dep check second']) await api('/api/commands', { type: 'create_task', projectId: p0, title, kind: 'research', priority: 'low' });
+    const s1 = (await api('/api/state')).state;
+    const [d1, d2] = ['Dep check first', 'Dep check second'].map((t) => Object.values(s1.tasks).find((x) => x.title === t));
+    await api('/api/commands', { type: 'set_dependencies', taskId: d2.id, dependsOn: [d1.id] });
+    await api('/api/commands', { type: 'move_task', taskId: d2.id, to: 'planned' });
+    const start = await api('/api/commands', { type: 'move_task', taskId: d2.id, to: 'in_progress' });
+    await go('board', { settle: 1500 });
+    const shown = await evaluate(`[...document.querySelectorAll('.card')].find(c => c.textContent.includes('Dep check second'))?.querySelector('.waiting-reason')?.textContent ?? ''`);
+    check('Board: a task waiting on another shows why and cannot start', start.ok === false && /Waiting on/.test(start.error) && /Dep check first/.test(shown), shown);
   }
 
   // Inbox: approve with the keyboard. Wait for the fresh simulation to request an approval,

@@ -29,6 +29,12 @@ test('a legal path backlog → planned → in progress → in review → complet
   const t = Object.values(store.state.tasks).find((t) => !t.requiresApproval)!;
   const path = ['backlog', 'planned', 'in_progress', 'in_review', 'completed'] as const;
   for (let i = 1; i < path.length; i++) {
+    if (path[i] === 'completed') {
+      // Not without evidence.
+      const no = store.dispatch([{ type: 'task.moved', source: 'simulated', actor: 'founder', payload: { taskId: t.id, from: 'in_review', to: 'completed' } }]);
+      assert.match((no as { error: string }).error, /evidence/);
+      assert.ok(store.dispatch([{ type: 'evidence.added', source: 'live', actor: 'founder', payload: { taskId: t.id, evidence: { id: 'e1', label: 'DOCUMENTED ONLY', summary: 'notes', by: 'founder', ts: new Date().toISOString(), source: 'live' } } }]).ok);
+    }
     const r = store.dispatch([{ type: 'task.moved', source: 'simulated', actor: 'founder', payload: { taskId: t.id, from: path[i - 1], to: path[i] } }]);
     assert.ok(r.ok, (r as { error?: string }).error);
   }

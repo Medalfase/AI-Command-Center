@@ -3,7 +3,7 @@
 // It never runs while Pause All is on: the timer stops and agent events are refused.
 import { randomUUID } from 'node:crypto';
 import type { Actor, Agent, AgentActivity, EventDraft, State, Task, WorkKind } from '@acc/shared';
-import { canTake } from '@acc/shared';
+import { canTake, waitingReason } from '@acc/shared';
 import type { Store } from './store.ts';
 import { loadTaskPool, taskDraft, type TaskTemplate } from './seed.ts';
 
@@ -153,13 +153,13 @@ export class SimulationEngine {
       out.push({ weight: 4, agents: [t.assignee!], drafts: () => this.#work(s, t) });
     }
     // Unblock
-    for (const t of tasks.filter((t) => t.status === 'blocked')) {
+    for (const t of tasks.filter((t) => t.status === 'blocked' && !(t.assignee && waitingReason(s, t.id)))) {
       const who = agentOk(t.assignee) ? s.agents[t.assignee!] : planner;
       if (who) out.push({ weight: 0.8, agents: [who.id], drafts: () => this.#unblock(t, who) });
     }
     if (planner) {
       // Start planned work
-      for (const t of tasks.filter((t) => t.status === 'planned')) {
+      for (const t of tasks.filter((t) => t.status === 'planned' && !waitingReason(s, t.id))) {
         // A task the Founder assigned waits for that agent; otherwise any free agent who can do it.
         // Only agents the Founder allows this work in this project.
         const allowed = (id: string) => canTake(s, id, t.kind, t.projectId) === null;

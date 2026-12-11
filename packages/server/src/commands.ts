@@ -107,6 +107,31 @@ export function runCommand(store: Store, cmd: Command, actor: CommandActor = 'fo
       if (task.status === 'backlog') drafts.push({ type: 'task.moved', source: 'live', actor, payload: { taskId: task.id, from: 'backlog', to: 'planned' } });
       return store.dispatch(drafts);
     }
+    case 'comment_task': {
+      const t = s.tasks[cmd.taskId];
+      if (!t) return fail('Unknown task');
+      const text = String(cmd.text ?? '').trim().slice(0, 2000);
+      if (!text) return fail('Write a comment first');
+      return store.dispatch([{ type: 'task.commented', source: 'live', actor, payload: { taskId: t.id, comment: { id: randomUUID(), by: actor, text, ts: new Date().toISOString(), source: 'live' } } }]);
+    }
+    case 'set_dependencies': {
+      if (!s.tasks[cmd.taskId]) return fail('Unknown task');
+      return store.dispatch([{ type: 'task.dependencies_set', source: 'live', actor, payload: { taskId: cmd.taskId, dependsOn: [...new Set(cmd.dependsOn ?? [])] } }]);
+    }
+    case 'update_task': {
+      if (!s.tasks[cmd.taskId]) return fail('Unknown task');
+      if (cmd.priority && !PRIORITIES.includes(cmd.priority)) return fail('Pick a priority');
+      return store.dispatch([{ type: 'task.updated', source: 'live', actor, payload: { taskId: cmd.taskId, priority: cmd.priority, due: cmd.due } }]);
+    }
+    case 'add_evidence': {
+      const t = s.tasks[cmd.taskId];
+      if (!t) return fail('Unknown task');
+      // VERIFIED only ever comes from an automatic check the system observed, never from a person.
+      if (cmd.label !== 'DOCUMENTED ONLY' && cmd.label !== 'UNTESTED') return fail('You can add DOCUMENTED ONLY or UNTESTED evidence. VERIFIED comes only from an automatic check.');
+      const summary = String(cmd.summary ?? '').trim().slice(0, 1000);
+      if (!summary) return fail('Say what the evidence is');
+      return store.dispatch([{ type: 'evidence.added', source: 'live', actor, payload: { taskId: t.id, evidence: { id: randomUUID(), label: cmd.label, summary, by: actor, ts: new Date().toISOString(), source: 'live' } } }]);
+    }
     case 'set_agent_scope': {
       const scope: AgentScope = {
         kinds: [...new Set(cmd.scope?.kinds ?? [])], sources: [...new Set(cmd.scope?.sources ?? [])],

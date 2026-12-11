@@ -112,10 +112,17 @@ export interface Task {
   progress: number;
   blockedReason?: string;
   evidence: Evidence[];
+  comments?: Comment[];
+  /** Tasks that must be Completed before this one can start. */
+  dependsOn?: string[];
+  /** Deadline as a calendar date, YYYY-MM-DD. */
+  due?: string;
   createdAt: string;
   updatedAt: string;
   source: Source;
 }
+
+export interface Comment { id: string; by: Actor; text: string; ts: string; source: Source }
 
 export type ApprovalKind =
   | 'task_completion'
@@ -186,6 +193,10 @@ interface EventPayloads {
   'task.assigned': { taskId: string; assignee?: string; reviewer?: string };
   'task.moved': { taskId: string; from: TaskStatus; to: TaskStatus; reason?: string };
   'task.progress': { taskId: string; progress: number };
+  'task.commented': { taskId: string; comment: Comment };
+  'task.dependencies_set': { taskId: string; dependsOn: string[] };
+  /** Priority and deadline changes. due: null clears the deadline. */
+  'task.updated': { taskId: string; priority?: Priority; due?: string | null };
   'evidence.added': { taskId: string; evidence: Evidence };
   'artifact.handoff': { taskId: string; from: string; to: string; artifact: string };
   'approval.requested': { approval: Omit<Approval, 'status' | 'resolvedAt' | 'note'> };

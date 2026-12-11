@@ -10,5 +10,9 @@ export type Command =
   | { type: 'message_team'; text: string }
   | { type: 'create_task'; projectId: string; title: string; kind: WorkKind; priority: Priority; acceptance?: string; assignee?: string }
   | { type: 'assign_task'; taskId: string; assignee: string }
+  | { type: 'comment_task'; taskId: string; text: string }
+  | { type: 'set_dependencies'; taskId: string; dependsOn: string[] }
+  | { type: 'update_task'; taskId: string; priority?: Priority; due?: string | null }
+  | { type: 'add_evidence'; taskId: string; label: 'DOCUMENTED ONLY' | 'UNTESTED'; summary: string }
   | { type: 'set_agent_scope'; agentId: string; scope: AgentScope }
   | { type: 'set_knowledge_access'; sourceId: string; access: 'none' | 'preview' | 'read' };

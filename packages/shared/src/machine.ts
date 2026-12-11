@@ -38,6 +38,32 @@ export function approvedCompletionFor(state: State, taskId: string) {
     .find((a) => a.taskId === taskId && a.kind === 'task_completion' && a.status === 'approved');
 }
 
+/** Dependencies that are not Completed yet. */
+export function unfinishedDeps(state: State, taskId: string) {
+  return (state.tasks[taskId]?.dependsOn ?? []).map((id) => state.tasks[id]).filter((d) => d && d.status !== 'completed');
+}
+
+/** Why a task cannot start yet, or null. */
+export function waitingReason(state: State, taskId: string): string | null {
+  const open = unfinishedDeps(state, taskId);
+  if (!open.length) return null;
+  return `Waiting on ${open.map((d) => `“${d.title}” (${d.status.replace('_', ' ')})`).join(', ')}`;
+}
+
+/** Would `taskId` depending on `deps` create a loop? */
+export function makesCycle(state: State, taskId: string, deps: string[]): boolean {
+  const seen = new Set<string>();
+  const stack = [...deps];
+  while (stack.length) {
+    const id = stack.pop()!;
+    if (id === taskId) return true;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    stack.push(...(state.tasks[id]?.dependsOn ?? []));
+  }
+  return false;
+}
+
 /** Check whether a task may move. Returns a human-readable reason when it may not. */
 export function checkMove(state: State, taskId: string, to: TaskStatus, actor: Actor): string | null {
   const task = state.tasks[taskId];
@@ -49,7 +75,12 @@ export function checkMove(state: State, taskId: string, to: TaskStatus, actor: A
   if (to === 'awaiting_approval' && !pendingApprovalFor(state, taskId)) {
     return 'Only an open approval request puts a task in Awaiting Founder Approval';
   }
+  if (to === 'in_progress' && (task.status === 'planned' || task.status === 'blocked')) {
+    const wait = waitingReason(state, taskId);
+    if (wait) return wait;
+  }
   if (to === 'completed') {
+    if (!task.evidence.length) return 'A task needs at least one evidence record before it can be completed';
     if (task.requiresApproval && !approvedCompletionFor(state, taskId)) {
       return 'This task needs the Founder’s approval before it can be completed';
     }
@@ -231,6 +262,25 @@ export function validate(state: State, e: EventDraft): string | null {
         if (!ASSIGNABLE.includes(t.status) && isFounderControl(e.actor)) return 'Only tasks in Backlog or Planned can be assigned; this one has already started';
         return canTake(state, e.payload.assignee, t.kind, t.projectId);
       }
+      return null;
+    }
+    case 'task.commented': {
+      if (!state.tasks[e.payload.taskId]) return 'Unknown task';
+      if (!e.payload.comment.text.trim()) return 'A comment needs text';
+      return null;
+    }
+    case 'task.dependencies_set': {
+      const t = state.tasks[e.payload.taskId];
+      if (!t) return 'Unknown task';
+      if (!isFounderControl(e.actor)) return 'Only the Founder can set dependencies';
+      if (e.payload.dependsOn.some((d) => !state.tasks[d])) return 'Unknown task in dependencies';
+      if (e.payload.dependsOn.includes(t.id) || makesCycle(state, t.id, e.payload.dependsOn)) return 'That would make tasks wait on each other in a loop';
+      return null;
+    }
+    case 'task.updated': {
+      if (!state.tasks[e.payload.taskId]) return 'Unknown task';
+      if (!isFounderControl(e.actor)) return 'Only the Founder can change priority or deadline';
+      if (e.payload.due && !/^\d{4}-\d{2}-\d{2}$/.test(e.payload.due)) return 'A deadline is a date (YYYY-MM-DD)';
       return null;
     }
     case 'knowledge.access':

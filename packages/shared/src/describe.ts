@@ -37,6 +37,9 @@ export function describeEvent(state: State, e: JournalEvent): string {
     case 'task.assigned': return `${who} assigned “${task(e.payload.taskId)}”${e.payload.assignee ? ` to ${actorName(state, 'agent:' + e.payload.assignee)}` : ''}${e.payload.reviewer ? ` · reviewer ${actorName(state, 'agent:' + e.payload.reviewer)}` : ''}`;
     case 'task.moved': return `${who} moved “${task(e.payload.taskId)}” → ${STATUS_LABEL[e.payload.to]}${e.payload.reason ? ` (${e.payload.reason})` : ''}`;
     case 'task.progress': return `“${task(e.payload.taskId)}” progress ${e.payload.progress}%`;
+    case 'task.commented': return `${who} commented on “${task(e.payload.taskId)}”: ${e.payload.comment.text.slice(0, 120)}`;
+    case 'task.dependencies_set': return `${who} set “${task(e.payload.taskId)}” to wait on ${e.payload.dependsOn.length ? e.payload.dependsOn.map((d) => `“${task(d)}”`).join(', ') : 'nothing'}`;
+    case 'task.updated': return `${who} changed “${task(e.payload.taskId)}”:${e.payload.priority ? ` priority ${e.payload.priority}` : ''}${e.payload.due !== undefined ? ` deadline ${e.payload.due ?? 'cleared'}` : ''}`;
     case 'evidence.added': return `${who} attached ${e.payload.evidence.label} evidence to “${task(e.payload.taskId)}”`;
     case 'artifact.handoff': return `${who} handed ${e.payload.artifact} to ${actorName(state, 'agent:' + e.payload.to)}`;
     case 'approval.requested': return `${who} requested approval: ${e.payload.approval.title}`;

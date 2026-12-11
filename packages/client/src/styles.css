@@ -829,3 +829,20 @@ select { height: 38px; padding: 0 10px; border-radius: 10px; background: var(--s
 .scope-diff th { text-align: left; padding: 2px 10px 2px 0; color: var(--muted); font-weight: 600; }
 .scope-diff td { padding: 2px 10px 2px 0; }
 .scope-diff tr.changed td:last-child { color: var(--warn); font-weight: 650; }
+
+/* Tasks: deadlines, dependencies, comments */
+.due { font: 600 11px var(--mono); padding: 2px 7px; border-radius: 6px; background: var(--surface-3); color: var(--muted); white-space: nowrap; }
+.due.overdue { color: var(--danger); background: color-mix(in oklab, var(--danger) 14%, transparent); }
+.due.soon { color: var(--warn); background: color-mix(in oklab, var(--warn) 14%, transparent); }
+.due.done { text-decoration: line-through; }
+.card-meta { display: flex; gap: 8px; align-items: center; margin-top: 6px; }
+.waiting-reason { margin: 6px 0 0; color: var(--info); font-size: 12.5px; line-height: 1.4; }
+.drawer .waiting-reason { padding: 8px 10px; border-radius: 10px; background: color-mix(in oklab, var(--info) 10%, var(--surface)); font-size: 13px; }
+.inline-form { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-start; margin-top: 6px; }
+.inline-form textarea, .inline-form input { flex: 1 1 200px; min-width: 0; }
+.inline-form .full { flex-basis: 100%; margin: 0; }
+.comments, .deps { list-style: none; padding: 0; margin: 4px 0; display: grid; gap: 8px; }
+.comments li { padding: 8px 10px; border-radius: 10px; background: var(--surface-2); }
+.comments p { margin: 4px 0 0; }
+.deps li { --c: var(--muted); display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 10px; background: var(--surface-2); font-size: 13.5px; }
+.deps .status-pip { background: var(--c); }
