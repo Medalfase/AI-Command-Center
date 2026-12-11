@@ -328,6 +328,17 @@ test('the adapter: fixed arguments, paid-key variables removed, usage parsed def
   assert.equal(parseUsage('{"limits":[{"name":"5h","remaining":0}]}').status, 'exhausted');
   assert.equal(parseUsage('{"limits":[{"name":"5h","remaining":40},{"name":"week","remaining":80}]}').status, 'reported');
   assert.equal(parseUsage('{"credits":{"used":3}}').creditsUsed, 3);
+  // The shape agy 1.5.29 prints (2026-12-11). Only the Gemini group counts.
+  const real = (gem: number, other: number) => JSON.stringify({ status: 'SUCCESS', command: { name: 'usage', data: { groups: [
+    { name: 'Gemini Models', buckets: [{ id: 'gemini-weekly', name: 'Weekly Limit Remaining', window: 'weekly', remaining_fraction: 1, reset_time: '2026-12-18T14:59:23Z' }, { id: 'gemini-5h', name: 'Five Hour Limit Remaining', window: '5h', remaining_fraction: gem, reset_time: '2026-12-11T19:59:23Z' }] },
+    { name: 'Claude and GPT models', buckets: [{ id: '3p-5h', name: 'Five Hour Limit Remaining', window: '5h', remaining_fraction: other }] },
+  ] } } });
+  const full = parseUsage(real(1, 1));
+  assert.equal(full.status, 'reported');
+  assert.match(full.summary, /Gemini 100% left/);
+  assert.match(parseUsage(real(0.42, 1)).summary, /42% left, Five Hour Limit Remaining resets/);
+  assert.equal(parseUsage(real(0, 1)).status, 'exhausted');
+  assert.equal(parseUsage(real(1, 0)).status, 'reported', 'another group running out does not block Gemini');
 });
 
 test('the real adapter against a fake agy program: env scrubbed, empty folder, timeout and stop work', async () => {
