@@ -27,6 +27,10 @@ export function describeEvent(state: State, e: JournalEvent): string {
   switch (e.type) {
     case 'agent.registered': return `${agentFullName(e.payload.agent)} registered as ${e.payload.agent.roleLabel}`;
     case 'agent.enabled': return `${actorName(state, 'agent:' + e.payload.agentId)} ${e.payload.enabled ? 'enabled' : 'disabled'} by ${who}`;
+    case 'agent.scope_set': {
+      const sc = e.payload.scope;
+      return `${who} set permissions for ${actorName(state, 'agent:' + e.payload.agentId)}: ${sc.kinds.join(', ') || 'no'} work · ${sc.projects === 'all' ? 'all projects' : `${sc.projects.length} project${sc.projects.length === 1 ? '' : 's'}`} · ${sc.sources.length} vault${sc.sources.length === 1 ? '' : 's'}${e.payload.approvalId ? ` (approval ${e.payload.approvalId})` : ''}`;
+    }
     case 'agent.activity': return `${actorName(state, 'agent:' + e.payload.agentId)} is ${e.payload.activity}${e.payload.taskId ? ` · ${task(e.payload.taskId)}` : ''}`;
     case 'project.created': return `Project “${e.payload.project.name}” created`;
     case 'task.created': return `${who} created “${e.payload.task.title}”`;

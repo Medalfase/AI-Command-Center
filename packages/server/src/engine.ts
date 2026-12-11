@@ -3,6 +3,7 @@
 // It never runs while Pause All is on: the timer stops and agent events are refused.
 import { randomUUID } from 'node:crypto';
 import type { Actor, Agent, AgentActivity, EventDraft, State, Task, WorkKind } from '@acc/shared';
+import { canTake } from '@acc/shared';
 import type { Store } from './store.ts';
 import { loadTaskPool, taskDraft, type TaskTemplate } from './seed.ts';
 
@@ -160,10 +161,12 @@ export class SimulationEngine {
       // Start planned work
       for (const t of tasks.filter((t) => t.status === 'planned')) {
         // A task the Founder assigned waits for that agent; otherwise any free agent who can do it.
+        // Only agents the Founder allows this work in this project.
+        const allowed = (id: string) => canTake(s, id, t.kind, t.projectId) === null;
         const free = t.assignee
-          ? (agents.some((a) => a.id === t.assignee) && !busy.has(t.assignee) && s.agents[t.assignee].capabilities.includes(t.kind) ? [s.agents[t.assignee]] : [])
-          : can(t.kind).filter((a) => !busy.has(a.id));
-        if (free.length) out.push({ weight: 3, agents: [planner.id, free[0].id], drafts: () => this.#start(t, planner, this.#pickOne(free), agents) });
+          ? (agents.some((a) => a.id === t.assignee) && !busy.has(t.assignee) && allowed(t.assignee) ? [s.agents[t.assignee]] : [])
+          : can(t.kind).filter((a) => !busy.has(a.id) && allowed(a.id));
+        if (free.length) out.push({ weight: 3, agents: [planner.id, free[0].id], drafts: () => this.#start(s, t, planner, this.#pickOne(free), agents) });
       }
       // Plan backlog
       const planned = tasks.filter((t) => t.status === 'planned').length;
@@ -260,8 +263,8 @@ export class SimulationEngine {
     ];
   }
 
-  #start(t: Task, planner: Agent, worker: Agent, agents: Agent[]): EventDraft[] {
-    const reviewers = agents.filter((a) => a.capabilities.includes('review') && a.id !== worker.id);
+  #start(s: State, t: Task, planner: Agent, worker: Agent, agents: Agent[]): EventDraft[] {
+    const reviewers = agents.filter((a) => a.id !== worker.id && canTake(s, a.id, 'review', t.projectId) === null);
     const reviewer = reviewers.length ? this.#pickOne(reviewers) : undefined;
     return [
       this.#d(planner, 'agent.activity', { agentId: planner.id, activity: 'planning', taskId: t.id }),

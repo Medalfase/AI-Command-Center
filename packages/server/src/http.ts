@@ -54,6 +54,10 @@ export function createApp(store: Store, engine: SimulationEngine | undefined, st
         req.on('close', () => { unsub(); clearInterval(ping); });
         return;
       }
+      if (url.pathname === '/api/knowledge/sources' && req.method === 'GET') {
+        // Names only (for Settings → Permissions); no vault is opened.
+        return json(res, 200, { sources: opts.knowledgeConfig ? loadSources(opts.knowledgeConfig).map((s) => ({ id: s.id, name: s.name, kind: s.kind })) : [] });
+      }
       if (url.pathname === '/api/knowledge' && req.method === 'GET') {
         // Read-only, on request. Nothing from a vault is journaled.
         return json(res, 200, { sources: opts.knowledgeConfig ? readAll(opts.knowledgeConfig, { state: store.state, cacheDir: opts.knowledgeCache, refresh: url.searchParams.has('refresh') }) : [] });

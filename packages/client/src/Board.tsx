@@ -48,9 +48,11 @@ export function Board({ state, command, toast, openTask, newTask }: {
           const col = tasks.filter((t) => t.status === status).sort((a, b) =>
             status === 'completed' ? b.updatedAt.localeCompare(a.updatedAt) : PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority]);
           const ok = legal(status);
+          // Empty columns fold to a narrow strip so all seven fit; they open again while a card is dragged.
+          const folded = !col.length && !dragging;
           return (
-            <div key={status} role="listitem" aria-label={STATUS_LABEL[status]}
-              className={`column col-${status} ${dragging ? (ok ? 'droppable' : 'not-droppable') : ''} ${over === status && ok ? 'over' : ''}`}
+            <div key={status} role="listitem" aria-label={`${STATUS_LABEL[status]}, ${col.length} task${col.length === 1 ? '' : 's'}`}
+              className={`column col-${status} ${folded ? 'folded' : ''} ${dragging ? (ok ? 'droppable' : 'not-droppable') : ''} ${over === status && ok ? 'over' : ''}`}
               style={{ ['--c' as string]: STATUS_COLOR[status] }}
               onDragOver={(e) => { if (dragging) { e.preventDefault(); setOver(status); } }}
               onDragLeave={() => setOver((o) => (o === status ? null : o))}
@@ -63,7 +65,7 @@ export function Board({ state, command, toast, openTask, newTask }: {
               <div className="column-body">
                 {col.map((t) => <Card key={t.id} t={t} state={state} dragging={dragging === t.id}
                   onDragStart={() => setDragging(t.id)} onDragEnd={() => { setDragging(null); setOver(null); }} onOpen={() => openTask(t.id)} />)}
-                {!col.length && <div className="column-empty">{status === 'blocked' ? 'Nothing blocked' : 'Empty'}</div>}
+                {!col.length && !folded && <div className="column-empty">{status === 'blocked' ? 'Nothing blocked' : 'Empty'}</div>}
               </div>
             </div>
           );

@@ -1,6 +1,6 @@
 // Task state machine and command validation. The server validates every event
 // with these rules before it is journaled; the client uses them to pre-check drags.
-import type { Actor, EventDraft, State, TaskStatus, WorkKind } from './types.ts';
+import type { Actor, AgentScope, ApprovalKind, EventDraft, State, TaskStatus, WorkKind } from './types.ts';
 
 export const TRANSITIONS: Record<TaskStatus, readonly TaskStatus[]> = {
   backlog: ['planned'],
@@ -62,19 +62,76 @@ export function checkMove(state: State, taskId: string, to: TaskStatus, actor: A
 
 export const KIND_LABEL: Record<WorkKind, string> = { code: 'code', research: 'research', review: 'review', plan: 'planning', design: 'design' };
 
+/** The agent's permissions: what the Founder set, or by default every kind it can do, every project, no vaults. */
+export function scopeOf(state: State, agentId: string): AgentScope {
+  const set = state.scopes?.[agentId];
+  if (set) return set;
+  return { kinds: [...(state.agents[agentId]?.capabilities ?? [])], projects: 'all', sources: [] };
+}
+
+const whoOf = (state: State, agentId: string) => {
+  const a = state.agents[agentId];
+  return a ? (a.realName ? `${a.realName} (${a.name})` : a.name) : agentId;
+};
+
 /**
- * Can this agent take this kind of work? Returns null when yes, otherwise a plain reason.
- * Used by the Founder's "Assign to…" and by the validator, so the UI and the journal agree.
+ * Can this agent take this kind of work (in this project)? Returns null when yes, otherwise a plain reason.
+ * Checks what it can do (capabilities) and what the Founder allows (scope).
+ * Used by the Founder's "Assign to…", the simulation and the validator, so all three agree.
  */
-export function canTake(state: State, agentId: string, kind: WorkKind): string | null {
+export function canTake(state: State, agentId: string, kind: WorkKind, projectId?: string): string | null {
   const a = state.agents[agentId];
   if (!a) return 'Unknown agent';
-  const who = a.realName ? `${a.realName} (${a.name})` : a.name;
+  const who = whoOf(state, agentId);
   if (!a.enabled) return `${who} is disabled`;
   if (!a.capabilities.includes(kind)) {
     return `${who} can’t take ${KIND_LABEL[kind]} work: it does ${a.capabilities.map((k) => KIND_LABEL[k]).join(' and ')}`;
   }
+  const scope = scopeOf(state, agentId);
+  if (!scope.kinds.includes(kind)) return `${who} is not allowed ${KIND_LABEL[kind]} work (Settings → Permissions)`;
+  if (projectId && scope.projects !== 'all' && !scope.projects.includes(projectId)) {
+    return `${who} is not allowed to work on ${state.projects[projectId]?.name ?? projectId} (Settings → Permissions)`;
+  }
   return null;
+}
+
+/** May this agent read this knowledge source? Null when yes. */
+export function canRead(state: State, agentId: string, sourceId: string): string | null {
+  if (!state.agents[agentId]) return 'Unknown agent';
+  return scopeOf(state, agentId).sources.includes(sourceId) ? null : `${whoOf(state, agentId)} is not allowed to read “${sourceId}” (Settings → Permissions)`;
+}
+
+/** True when `next` allows anything `prev` did not. Widening permissions is a risky action. */
+export function widens(prev: AgentScope, next: AgentScope): boolean {
+  if (next.kinds.some((k) => !prev.kinds.includes(k))) return true;
+  if (next.sources.some((x) => !prev.sources.includes(x))) return true;
+  if (prev.projects === 'all') return false;
+  if (next.projects === 'all') return true;
+  return next.projects.some((p) => !(prev.projects as string[]).includes(p));
+}
+
+/** Checks a scope against the registry. Null when it is valid. */
+export function checkScope(state: State, agentId: string, scope: AgentScope): string | null {
+  const a = state.agents[agentId];
+  if (!a) return 'Unknown agent';
+  if (!scope || !Array.isArray(scope.kinds) || !Array.isArray(scope.sources) || !(scope.projects === 'all' || Array.isArray(scope.projects))) return 'Malformed permissions';
+  const cannot = scope.kinds.filter((k) => !a.capabilities.includes(k));
+  if (cannot.length) return `${whoOf(state, agentId)} can’t do ${cannot.map((k) => KIND_LABEL[k]).join(' or ')} work, so it can’t be allowed it`;
+  if (scope.projects !== 'all' && scope.projects.some((p) => !state.projects[p])) return 'Unknown project';
+  return null;
+}
+
+/**
+ * Which risky class an event belongs to, if any. Agents may never emit these directly;
+ * they must request a typed approval, and only the Founder's approval carries them out.
+ */
+export function riskOf(state: State, e: EventDraft): ApprovalKind | null {
+  switch (e.type) {
+    case 'project.created': return 'new_project';
+    case 'agent.scope_set': return widens(scopeOf(state, e.payload.agentId), e.payload.scope) ? 'permission' : null;
+    case 'usage.recorded': return e.payload.costUsd > 0 ? 'spending' : null;
+    default: return null;
+  }
 }
 
 /** Only work that has not started can be given to someone else. */
@@ -95,11 +152,24 @@ export function validate(state: State, e: EventDraft): string | null {
     if (agent.source !== e.source) return 'Event source does not match the agent’s source';
   }
 
+  if (agentId) {
+    const risk = riskOf(state, e);
+    if (risk && risk !== 'spending') return `Agents cannot do this directly (${risk.replace('_', ' ')}): request a Founder approval instead`;
+  }
+
   switch (e.type) {
     case 'task.moved': {
       const task = state.tasks[e.payload.taskId];
       if (task && task.status !== e.payload.from) return 'Task has moved since this was requested';
-      return checkMove(state, e.payload.taskId, e.payload.to, e.actor);
+      const why = checkMove(state, e.payload.taskId, e.payload.to, e.actor);
+      if (why) return why;
+      // An agent starting work must be allowed that work in that project.
+      if (agentId && task && e.payload.to === 'in_progress' && task.assignee) return canTake(state, task.assignee, task.kind, task.projectId);
+      return null;
+    }
+    case 'agent.scope_set': {
+      if (!isFounderControl(e.actor)) return 'Only the Founder can change an agent’s permissions';
+      return checkScope(state, e.payload.agentId, e.payload.scope);
     }
     case 'approval.resolved': {
       if (!isFounderControl(e.actor)) return 'Only the Founder can resolve approvals';
@@ -109,7 +179,13 @@ export function validate(state: State, e: EventDraft): string | null {
       return null;
     }
     case 'approval.requested': {
-      if (state.approvals[e.payload.approval.id]) return 'Duplicate approval id';
+      const ap = e.payload.approval;
+      if (state.approvals[ap.id]) return 'Duplicate approval id';
+      if (ap.kind === 'permission') {
+        if (!ap.scopeChange) return 'A permission request must say which permissions it asks for';
+        const bad = checkScope(state, ap.scopeChange.agentId, ap.scopeChange.scope);
+        if (bad) return bad;
+      }
       return null;
     }
     case 'evidence.added': {
@@ -153,7 +229,7 @@ export function validate(state: State, e: EventDraft): string | null {
       if (!t) return 'Unknown task';
       if (e.payload.assignee) {
         if (!ASSIGNABLE.includes(t.status) && isFounderControl(e.actor)) return 'Only tasks in Backlog or Planned can be assigned; this one has already started';
-        return canTake(state, e.payload.assignee, t.kind);
+        return canTake(state, e.payload.assignee, t.kind, t.projectId);
       }
       return null;
     }

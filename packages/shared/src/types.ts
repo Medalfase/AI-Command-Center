@@ -61,6 +61,18 @@ export interface Agent {
   limitations: string[];
 }
 
+/**
+ * What the Founder allows an agent to do. Capabilities say what an agent can do;
+ * the scope says what it may do. Kinds are always a subset of its capabilities.
+ */
+export interface AgentScope {
+  kinds: WorkKind[];
+  /** 'all' or a list of project ids. */
+  projects: 'all' | string[];
+  /** Knowledge source ids (vaults) it may read. Empty by default. */
+  sources: string[];
+}
+
 export interface Project {
   id: string;
   name: string;
@@ -111,7 +123,18 @@ export type ApprovalKind =
   | 'permission'
   | 'deployment'
   | 'background_session'
-  | 'new_project';
+  | 'new_project'
+  | 'destructive';
+
+/** Actions that never happen directly: they always go through a typed approval the Founder resolves. */
+export const RISKY_KINDS: { kind: ApprovalKind; label: string }[] = [
+  { kind: 'spending', label: 'Spending money' },
+  { kind: 'deployment', label: 'Deploying' },
+  { kind: 'destructive', label: 'Deleting or overwriting' },
+  { kind: 'new_project', label: 'Starting a new project' },
+  { kind: 'background_session', label: 'Starting a live or background session' },
+  { kind: 'permission', label: 'Widening an agent’s permissions' },
+];
 
 export interface Approval {
   id: string;
@@ -121,6 +144,8 @@ export interface Approval {
   taskId?: string;
   projectId?: string;
   amountUsd?: number;
+  /** For 'permission' approvals: the scope the agent asks for. Applied only if the Founder approves. */
+  scopeChange?: { agentId: string; scope: AgentScope };
   requestedBy: Actor;
   requestedAt: string;
   status: 'pending' | 'approved' | 'rejected';
@@ -153,6 +178,8 @@ export interface Usage {
 interface EventPayloads {
   'agent.registered': { agent: Agent };
   'agent.enabled': { agentId: string; enabled: boolean };
+  /** The Founder sets what an agent may do (directly, or by approving a permission request). */
+  'agent.scope_set': { agentId: string; scope: AgentScope; approvalId?: string };
   'agent.activity': { agentId: string; activity: AgentActivity; taskId?: string };
   'project.created': { project: Project };
   'task.created': { task: Omit<Task, 'evidence' | 'progress' | 'status'> & { status?: TaskStatus } };
@@ -204,6 +231,8 @@ export interface State {
   approvalOrder: string[];
   messages: Message[];
   usage: Record<string, Usage>;
+  /** Founder-set permissions by agent id. Missing = the default scope (see scopeOf). */
+  scopes: Record<string, AgentScope>;
   paused: boolean;
   pausedAt?: string;
   /** Initial ceiling is $0; only approved spending approvals raise it. */

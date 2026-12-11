@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import type { Approval, State } from '@acc/shared';
+import type { AgentScope, Approval, State } from '@acc/shared';
+import { scopeOf } from '@acc/shared';
 import { AgentDot } from './Bot.tsx';
 import { agentFullName, actorName } from '@acc/shared';
 import { EvidenceTag, SourceTag, timeAgo } from './ui.tsx';
@@ -8,7 +9,7 @@ import type { Command, CommandResult } from './api.ts';
 
 const KIND_LABEL: Record<Approval['kind'], string> = {
   task_completion: 'Task completion', spending: 'Spending', permission: 'Permission', deployment: 'Deployment',
-  background_session: 'Background AI session', new_project: 'New project',
+  background_session: 'Background AI session', new_project: 'New project', destructive: 'Delete or overwrite',
 };
 
 export function Inbox({ state, command, toast, openTask }: {
@@ -76,6 +77,7 @@ function ApprovalCard({ a, state, command, toast, openTask }: {
       </div>
       <h2 className="approval-title">{a.title}</h2>
       <p className="approval-why">{a.rationale}</p>
+      {a.scopeChange && <ScopeDiff state={state} change={a.scopeChange} />}
       <div className="approval-meta">
         <span className="row-inline small">{req ? <AgentDot color={req.color} name={agentFullName(req)} size={18} /> : null}Requested by {actorName(state, a.requestedBy)}</span>
         {task && <button className="link small" onClick={() => openTask(task.id)}>Open task</button>}
@@ -92,5 +94,23 @@ function ApprovalCard({ a, state, command, toast, openTask }: {
           : <button className="btn btn-ghost" disabled={busy} onClick={() => setRejecting(true)}><IconX width={16} />Reject…</button>}
       </div>
     </li>
+  );
+}
+
+/** What a permission request would change, so the Founder approves exactly that. */
+function ScopeDiff({ state, change }: { state: State; change: { agentId: string; scope: AgentScope } }) {
+  const now = scopeOf(state, change.agentId);
+  const next = change.scope;
+  const projects = (p: AgentScope['projects']) => (p === 'all' ? 'all projects' : p.map((id) => state.projects[id]?.name ?? id).join(', ') || 'no projects');
+  const rows: [string, string, string][] = [
+    ['Work', now.kinds.join(', ') || 'none', next.kinds.join(', ') || 'none'],
+    ['Projects', projects(now.projects), projects(next.projects)],
+    ['Vaults', now.sources.join(', ') || 'none', next.sources.join(', ') || 'none'],
+  ];
+  return (
+    <table className="scope-diff">
+      <caption className="muted small">Permissions for {actorName(state, 'agent:' + change.agentId)}: now → if approved</caption>
+      <tbody>{rows.map(([k, a, b]) => <tr key={k} className={a !== b ? 'changed' : ''}><th scope="row">{k}</th><td>{a}</td><td>→ {b}</td></tr>)}</tbody>
+    </table>
   );
 }

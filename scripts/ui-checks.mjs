@@ -89,7 +89,7 @@ try {
   await go('mission');
   const skip = await tabTo('e => e.matches(".skip-link")', 2);
   check('Skip link is the first Tab stop', skip === 1);
-  for (const [hash, label] of [['board', 'Board'], ['inbox', 'Inbox'], ['history', 'History'], ['knowledge', 'Knowledge'], ['mission', 'Mission Control']]) {
+  for (const [hash, label] of [['board', 'Board'], ['inbox', 'Inbox'], ['history', 'History'], ['knowledge', 'Knowledge'], ['settings', 'Settings'], ['mission', 'Mission Control']]) {
     await go('mission', { settle: 1500 });
     const n = await tabTo(`e => e.matches('.sidebar a[href="#${hash}"]')`);
     if (n > 0) { await key('Enter', 'Enter', 13); await sleep(400); }
@@ -261,6 +261,20 @@ try {
   const rows = await evaluate(`[...document.querySelectorAll('.journal-row')].length`);
   check('History: search the journal by keyboard', s > 0 && rows > 0 && (await evaluate(`document.activeElement.value`)) === 'approval', `${rows} rows`);
 
+  // Settings: take code work away from Prism with the keyboard only, then save.
+  await go('settings', { settle: 1500 });
+  const pc = await tabTo(`e => e.type === 'checkbox' && e.closest('.perm-card')?.querySelector('h3')?.textContent.includes('Prism') && e.parentElement.textContent.trim().startsWith('code')`, 120);
+  if (pc > 0) await key(' ', 'Space', 32);
+  const ps = await tabTo(`e => e.classList.contains('perm-save') && e.closest('.perm-card')?.querySelector('h3')?.textContent.includes('Prism')`, 40);
+  if (ps > 0) { await key('Enter', 'Enter', 13); await sleep(900); }
+  const permState = (await api('/api/state')).state;
+  const scopeEv = (await api('/api/events?q=agent.scope_set&limit=10')).events.filter((e) => e.type === 'agent.scope_set');
+  check('Settings: change an agent\'s permissions by keyboard; journaled as automated-check', pc > 0 && ps > 0 && permState.scopes?.designer && !permState.scopes.designer.kinds.includes('code') && scopeEv[0]?.actor === 'automated-check', JSON.stringify(permState.scopes?.designer ?? null));
+  await api('/api/commands', { type: 'create_task', projectId: permState.projectOrder[0], title: 'Permission check task', kind: 'code', priority: 'low' });
+  const codeTask = Object.values((await api('/api/state')).state.tasks).find((t) => t.title === 'Permission check task');
+  const refused = await api('/api/commands', { type: 'assign_task', taskId: codeTask?.id ?? 'none', assignee: 'designer' });
+  check('Settings: the server then refuses that work with a reason', refused.ok === false && /not allowed code work/.test(refused.error), refused.error);
+
   // Visible focus indicator on a focused control.
   await go('mission', { settle: 1500 });
   await tabTo('e => e.classList.contains("pause-btn")');
@@ -271,7 +285,7 @@ try {
   // Contrast is judged on settled UI: cards that arrive live fade in over 0.35 s, and axe
   // would otherwise measure them half-transparent. Reduced motion makes entry instant.
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
-  const views = ['mission', 'mission:professional', 'board', 'inbox', 'history', 'knowledge'];
+  const views = ['mission', 'mission:professional', 'board', 'inbox', 'history', 'knowledge', 'settings'];
   for (const theme of ['dark', 'light']) {
     for (const v of views) {
       const [hash, mode = 'lively'] = v.split(':');

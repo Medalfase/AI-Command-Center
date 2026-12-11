@@ -18,6 +18,7 @@ export function initialState(): State {
     approvalOrder: [],
     messages: [],
     usage: {},
+    scopes: {},
     paused: false,
     baseSpendCeilingUsd: 0,
     spentUsd: 0,
@@ -50,6 +51,8 @@ export function reduce(state: State, e: JournalEvent): State {
       if (!a) return s;
       return { ...s, agents: { ...s.agents, [a.id]: { ...a, enabled: e.payload.enabled } } };
     }
+    case 'agent.scope_set':
+      return { ...s, scopes: { ...(s.scopes ?? {}), [e.payload.agentId]: e.payload.scope } };
     case 'agent.activity':
       return {
         ...s,

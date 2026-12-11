@@ -49,9 +49,9 @@ export function NewTaskDialog({ state, preset, onClose, command, toast }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  const able = state.agentOrder.filter((id) => !canTake(state, id, kind));
-  const unable = state.agentOrder.filter((id) => canTake(state, id, kind));
-  const assigneeProblem = assignee ? canTake(state, assignee, kind) : null;
+  const able = state.agentOrder.filter((id) => !canTake(state, id, kind, projectId));
+  const unable = state.agentOrder.filter((id) => canTake(state, id, kind, projectId));
+  const assigneeProblem = assignee ? canTake(state, assignee, kind, projectId) : null;
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -110,7 +110,7 @@ export function NewTaskDialog({ state, preset, onClose, command, toast }: {
             {assigneeProblem && <p className="t-danger small" role="alert">{assigneeProblem}. Pick another type of work or another agent.</p>}
             {unable.length > 0 && (
               <ul className="cant-list">
-                {unable.map((id) => <li key={id} className="muted small">{canTake(state, id, kind)}.</li>)}
+                {unable.map((id) => <li key={id} className="muted small">{canTake(state, id, kind, projectId)}.</li>)}
               </ul>
             )}
           </div>
@@ -134,13 +134,13 @@ export function AssignControl({ state, taskId, command, toast }: {
   if (!t) return null;
   if (t.status !== 'backlog' && t.status !== 'planned') return <p className="muted small">Work has started, so it can’t be reassigned.</p>;
   const options = state.agentOrder.filter((id) => id !== t.assignee);
-  const problem = pick ? canTake(state, pick, t.kind) : null;
+  const problem = pick ? canTake(state, pick, t.kind, t.projectId) : null;
   return (
     <div className="assign">
       <div className="assign-row">
         <select value={pick} onChange={(e) => setPick(e.target.value)} aria-label="Assign to" aria-describedby="assign-why">
           <option value="">Choose an agent…</option>
-          {options.map((id) => <option key={id} value={id}>{agentFullName(state.agents[id])}{canTake(state, id, t.kind) ? ' (can’t take this)' : ''}</option>)}
+          {options.map((id) => <option key={id} value={id}>{agentFullName(state.agents[id])}{canTake(state, id, t.kind, t.projectId) ? ' (can’t take this)' : ''}</option>)}
         </select>
         <button className="btn btn-primary assign-btn" disabled={!pick || !!problem}
           onClick={async () => { const r = await command({ type: 'assign_task', taskId: t.id, assignee: pick }); toast(r.ok ? `Given to ${agentFullName(state.agents[pick])}` : r.error, r.ok ? 'ok' : 'error'); if (r.ok) setPick(''); }}>

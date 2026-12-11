@@ -1,9 +1,9 @@
 {
-  "ranAt": "2026-12-11T03:21:36.489Z",
+  "ranAt": "2026-12-11T04:30:39.490Z",
   "journal": "throwaway (temp folder, deleted after the run)",
   "commandActor": "automated-check",
   "reducedMotion": {
-    "runningAnimationsNormal": 14,
+    "runningAnimationsNormal": 16,
     "runningAnimationsReduced": 0,
     "mediaQueryMatched": true
   },
@@ -34,6 +34,11 @@
       "detail": "6 Tab presses"
     },
     {
+      "name": "Reach Settings by keyboard",
+      "ok": true,
+      "detail": "7 Tab presses"
+    },
+    {
       "name": "Reach Mission Control by keyboard",
       "ok": true,
       "detail": "2 Tab presses"
@@ -56,7 +61,7 @@
     {
       "name": "Office: open a bot's panel with the keyboard",
       "ok": true,
-      "detail": "22 Tab presses, panel shows \"ChatGPT (Atlas)\""
+      "detail": "23 Tab presses, panel shows \"ChatGPT (Atlas)\""
     },
     {
       "name": "Office: rooms are reachable by keyboard",
@@ -76,7 +81,7 @@
     {
       "name": "Office: give a bot a job with the keyboard (New task dialog, assignee preset)",
       "ok": true,
-      "detail": "T-BE6EE1 → designer, planned"
+      "detail": "T-D2357D → designer, in_progress"
     },
     {
       "name": "New task is journaled as the check harness (the Founder in real use), source live",
@@ -146,7 +151,7 @@
     {
       "name": "Board: move a card with the keyboard only",
       "ok": true,
-      "detail": "planned → backlog"
+      "detail": "backlog → planned"
     },
     {
       "name": "Board: Escape closes the dialog and returns focus to the card",
@@ -161,7 +166,17 @@
     {
       "name": "History: search the journal by keyboard",
       "ok": true,
-      "detail": "48 rows"
+      "detail": "47 rows"
+    },
+    {
+      "name": "Settings: change an agent's permissions by keyboard; journaled as automated-check",
+      "ok": true,
+      "detail": "{\"kinds\":[\"design\"],\"sources\":[],\"projects\":\"all\"}"
+    },
+    {
+      "name": "Settings: the server then refuses that work with a reason",
+      "ok": true,
+      "detail": "Prism is not allowed code work (Settings → Permissions)"
     },
     {
       "name": "Focused controls show a visible focus ring",
@@ -171,7 +186,7 @@
     {
       "name": "No event in the check journal is attributed to the Founder",
       "ok": true,
-      "detail": "19 events recorded as automated-check, 0 as Founder"
+      "detail": "21 events recorded as automated-check, 0 as Founder"
     }
   ],
   "axe": {
@@ -181,13 +196,15 @@
     "dark/inbox": [],
     "dark/history": [],
     "dark/knowledge": [],
+    "dark/settings": [],
     "light/mission": [],
     "light/mission:professional": [],
     "light/board": [],
     "light/inbox": [],
     "light/history": [],
-    "light/knowledge": []
+    "light/knowledge": [],
+    "light/settings": []
   },
   "founderEventsWritten": 0,
-  "automatedCheckEventsWritten": 19
+  "automatedCheckEventsWritten": 21
 }
