@@ -2,7 +2,7 @@
 // The client projects state with the same reducer the server uses.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { reduce } from '@acc/shared';
-import type { JournalEvent, State, TaskStatus } from '@acc/shared';
+import type { JournalEvent, Priority, State, TaskStatus, WorkKind } from '@acc/shared';
 
 export type Command =
   | { type: 'move_task'; taskId: string; to: TaskStatus }
@@ -10,7 +10,9 @@ export type Command =
   | { type: 'pause_all'; reason?: string }
   | { type: 'resume_all' }
   | { type: 'set_agent_enabled'; agentId: string; enabled: boolean }
-  | { type: 'message_team'; text: string };
+  | { type: 'message_team'; text: string }
+  | { type: 'create_task'; projectId: string; title: string; kind: WorkKind; priority: Priority; acceptance?: string; assignee?: string }
+  | { type: 'assign_task'; taskId: string; assignee: string };
 
 export type CommandResult = { ok: true } | { ok: false; error: string };
 

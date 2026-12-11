@@ -1,6 +1,6 @@
 // Task state machine and command validation. The server validates every event
 // with these rules before it is journaled; the client uses them to pre-check drags.
-import type { Actor, EventDraft, State, TaskStatus } from './types.ts';
+import type { Actor, EventDraft, State, TaskStatus, WorkKind } from './types.ts';
 
 export const TRANSITIONS: Record<TaskStatus, readonly TaskStatus[]> = {
   backlog: ['planned'],
@@ -59,6 +59,26 @@ export function checkMove(state: State, taskId: string, to: TaskStatus, actor: A
   }
   return null;
 }
+
+export const KIND_LABEL: Record<WorkKind, string> = { code: 'code', research: 'research', review: 'review', plan: 'planning', design: 'design' };
+
+/**
+ * Can this agent take this kind of work? Returns null when yes, otherwise a plain reason.
+ * Used by the Founder's "Assign to…" and by the validator, so the UI and the journal agree.
+ */
+export function canTake(state: State, agentId: string, kind: WorkKind): string | null {
+  const a = state.agents[agentId];
+  if (!a) return 'Unknown agent';
+  const who = a.realName ? `${a.realName} (${a.name})` : a.name;
+  if (!a.enabled) return `${who} is disabled`;
+  if (!a.capabilities.includes(kind)) {
+    return `${who} can’t take ${KIND_LABEL[kind]} work: it does ${a.capabilities.map((k) => KIND_LABEL[k]).join(' and ')}`;
+  }
+  return null;
+}
+
+/** Only work that has not started can be given to someone else. */
+export const ASSIGNABLE: TaskStatus[] = ['backlog', 'planned'];
 
 /**
  * Validate an event draft against the current state. Returns null when valid,
@@ -121,9 +141,22 @@ export function validate(state: State, e: EventDraft): string | null {
     case 'project.created':
       if (agentId) return 'Agents cannot change the system configuration';
       return null;
-    case 'task.created':
-      if (state.tasks[e.payload.task.id]) return 'Duplicate task id';
+    case 'task.created': {
+      const t = e.payload.task;
+      if (state.tasks[t.id]) return 'Duplicate task id';
+      if (!t.title.trim()) return 'A task needs a title';
+      if (!state.projects[t.projectId]) return 'Unknown project';
       return null;
+    }
+    case 'task.assigned': {
+      const t = state.tasks[e.payload.taskId];
+      if (!t) return 'Unknown task';
+      if (e.payload.assignee) {
+        if (!ASSIGNABLE.includes(t.status) && isFounderControl(e.actor)) return 'Only tasks in Backlog or Planned can be assigned; this one has already started';
+        return canTake(state, e.payload.assignee, t.kind);
+      }
+      return null;
+    }
     case 'journal.annotated':
       if (e.actor !== 'system') return 'Only the system can append journal corrections';
       if (!e.payload.seqs.length || e.payload.seqs.some((n) => !Number.isInteger(n) || n < 1 || n > state.seq)) return 'Corrections must point at existing events';

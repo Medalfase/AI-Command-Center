@@ -92,6 +92,8 @@ At the Founder's request, Mission Control's default view is a top-down 2D office
 - **Pause All freezes the scene** where it was, mid-walk included. Under reduced motion bots jump instead of walking.
 - **Data-driven:** desks are laid out from the agent registry; a new agent gets a desk and a bot.
 - The previous dashboard stays as **professional mode**, the quiet mode the requirements ask for.
+- **Names:** the registry carries `realName` (the real AI an agent stands in for). The UI always shows it first, nickname second. Registry changes reach existing journals as appended `agent.registered` events, never edits.
+- **Founder assignment:** `canTake(state, agent, kind)` in `machine.ts` is the one rule for who can take which work. The UI uses it to explain refusals, and the validator enforces it on every `task.assigned` event. The simulation starts a Founder-assigned task only with the chosen agent.
 
 Evidence: placement rules VERIFIED by 6 tests; keyboard, freeze and axe VERIFIED by `npm run check:ui`; look and feel checked in screenshots only.
 

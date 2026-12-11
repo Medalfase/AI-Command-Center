@@ -4,6 +4,7 @@ import type { JournalEvent, State } from '@acc/shared';
 import { AgentDot } from './Bot.tsx';
 import { clock, EvidenceTag, SourceTag, STATUS_COLOR, AgentName } from './ui.tsx';
 import { IconX } from './icons.tsx';
+import { AssignControl } from './NewTask.tsx';
 import { searchEvents, type Command, type CommandResult } from './api.ts';
 
 export function TaskDrawer({ state, taskId, onClose, command, toast }: {
@@ -62,6 +63,12 @@ export function TaskDrawer({ state, taskId, onClose, command, toast }: {
           <dt>Approval</dt><dd>{t.requiresApproval ? 'Founder approval required to complete' : 'Not required'}</dd>
           <dt>ID</dt><dd className="mono">{t.id}</dd>
         </dl>
+
+        {(t.status === 'backlog' || t.status === 'planned') && <>
+          <h3 className="drawer-sub">Assign to</h3>
+          <AssignControl state={state} taskId={t.id} command={command} toast={toast} />
+        </>}
+        {t.description && <><h3 className="drawer-sub">Acceptance criteria</h3><p className="small pre-wrap">{t.description}</p></>}
 
         <h3 className="drawer-sub">Move to</h3>
         <div className="move-grid">

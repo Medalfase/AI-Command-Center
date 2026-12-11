@@ -118,6 +118,55 @@ try {
   check('Office: Pause All freezes the bots', p1 === p2 && moving === 0, `${moving} office animations running while paused`);
   await api('/api/commands', { type: 'resume_all' });
 
+  // Give a job from the office, keyboard only: bot → panel → "Give … a job" → type a title → Create.
+  await go('mission', { settle: 1500 });
+  const jb = await tabTo(`e => e.classList.contains('bot-hit') && e.closest('.office-bot').dataset.bot === 'designer'`);
+  if (jb > 0) { await key('Enter', 'Enter', 13); await sleep(400); }
+  const gj = await tabTo(`e => e.classList.contains('give-job')`, 30);
+  if (gj > 0) { await key('Enter', 'Enter', 13); await sleep(500); }
+  const dlg = await evaluate(`document.querySelector('[role=dialog]')?.getAttribute('aria-labelledby') === 'new-task-title' && document.activeElement?.tagName === 'INPUT'`);
+  const jobTitle = 'Keyboard job check';
+  for (const ch of jobTitle) await key(ch, ch === ' ' ? 'Space' : `Key${ch.toUpperCase()}`, ch === ' ' ? 32 : ch.toUpperCase().charCodeAt(0));
+  const cr = await tabTo(`e => e.type === 'submit'`, 20);
+  if (cr > 0) { await key('Enter', 'Enter', 13); await sleep(800); }
+  const made = Object.values((await api('/api/state')).state.tasks).find((t) => t.title === jobTitle);
+  check('Office: give a bot a job with the keyboard (New task dialog, assignee preset)', dlg && !!made && made.assignee === 'designer', made ? `${made.id} → ${made.assignee}, ${made.status}` : 'no task created');
+  const jobEvents = (await api(`/api/events?q=${encodeURIComponent(jobTitle)}&limit=20`)).events.filter((e) => e.type === 'task.created');
+  check('New task is journaled as the check harness (the Founder in real use), source live', jobEvents.length === 1 && jobEvents[0].actor === 'automated-check' && jobEvents[0].source === 'live');
+
+  // Assign refuses an agent that can't do the work, with the reason shown, and accepts one that can.
+  await api('/api/commands', { type: 'pause_all', reason: 'UI assign check' });
+  const r1 = await api('/api/commands', { type: 'create_task', projectId: 'command-center', title: 'Assign check', kind: 'research', priority: 'normal' });
+  const st2 = (await api('/api/state')).state;
+  const at = Object.values(st2.tasks).find((t) => t.title === 'Assign check');
+  await go('board', { settle: 1500 });
+  const oc = at ? await tabTo(`e => e.classList.contains('card-hit') && e.dataset.task === '${at.id}'`, 150) : -1;
+  if (oc > 0) { await key('Enter', 'Enter', 13); await sleep(500); }
+  const sel = await tabTo(`e => e.tagName === 'SELECT' && e.getAttribute('aria-label') === 'Assign to'`, 20);
+  // Pick options by typing their first letter (works on a closed <select> on every platform):
+  // "P" = Prism (design/code: can't take research), then "G" = Gemini (research: can).
+  let reason = '', okAgent = '';
+  if (sel > 0) {
+    await key('P', 'KeyP', 80); await sleep(250);
+    const why = await evaluate(`document.getElementById('assign-why').textContent`);
+    const disabled = await evaluate(`document.querySelector('.assign-btn').disabled`);
+    if (/can’t take/.test(why) && disabled) reason = why;
+    await sleep(1200); // let the type-ahead buffer reset
+    await key('G', 'KeyG', 71); await sleep(250);
+    const v = await evaluate(`document.activeElement.value`);
+    if (v && !(await evaluate(`document.querySelector('.assign-btn').disabled`))) okAgent = v;
+  }
+  check('Assign: an agent that can’t do the work is refused with a reason', r1.ok && !!reason, reason || `no reason shown (create ${r1.ok}, card ${oc}, select ${sel})`);
+  let assigned = false;
+  if (okAgent) {
+    const ab = await tabTo(`e => e.classList.contains('assign-btn')`, 5);
+    if (ab > 0) { await key('Enter', 'Enter', 13); await sleep(700); }
+    assigned = (await api('/api/state')).state.tasks[at.id].assignee === okAgent;
+  }
+  check('Assign: give a task to a capable agent with the keyboard', assigned, okAgent ? `→ ${okAgent}` : 'no capable agent reached');
+  await key('Escape', 'Escape', 27); await sleep(200);
+  await api('/api/commands', { type: 'resume_all' });
+
   // Board: open a card and move it without drag and drop. The simulation is paused
   // (a normal Founder action) so the engine cannot move the card during the check.
   const wasPaused = (await api('/api/state')).state.paused;

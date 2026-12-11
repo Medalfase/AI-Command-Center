@@ -6,6 +6,7 @@ import { Board } from './Board.tsx';
 import { Inbox } from './Inbox.tsx';
 import { History } from './History.tsx';
 import { TaskDrawer } from './TaskDrawer.tsx';
+import { NewTaskDialog, type NewTaskPreset } from './NewTask.tsx';
 import { clock } from './ui.tsx';
 import { IconBoard, IconFocus, IconHistory, IconInbox, IconMission, IconMoon, IconPause, IconPlay, IconSparkle, IconSun } from './icons.tsx';
 
@@ -30,6 +31,7 @@ export function App() {
   const { theme, setTheme, mode, setMode } = usePrefs();
   const [view, setView] = useState<View>(viewFromHash);
   const [openTaskId, setOpenTaskId] = useState<string | null>(null);
+  const [newTask, setNewTask] = useState<NewTaskPreset | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
 
   useEffect(() => { const f = () => setView(viewFromHash()); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
@@ -102,8 +104,8 @@ export function App() {
         )}
 
         <main className="content" id="content" tabIndex={-1}>
-          {view === 'mission' && <MissionControl state={state} recent={recent} mode={mode} go={go} command={command} toast={toast} openTask={setOpenTaskId} />}
-          {view === 'board' && <Board state={state} command={command} toast={toast} openTask={setOpenTaskId} />}
+          {view === 'mission' && <MissionControl state={state} recent={recent} mode={mode} go={go} command={command} toast={toast} openTask={setOpenTaskId} newTask={setNewTask} />}
+          {view === 'board' && <Board state={state} command={command} toast={toast} openTask={setOpenTaskId} newTask={setNewTask} />}
           {view === 'inbox' && <Inbox state={state} command={command} toast={toast} openTask={setOpenTaskId} />}
           {view === 'history' && <History state={state} />}
         </main>
@@ -118,6 +120,7 @@ export function App() {
         ))}
       </nav>
 
+      {newTask && <NewTaskDialog state={state} preset={newTask} onClose={() => setNewTask(null)} command={command} toast={toast} />}
       {openTaskId && <TaskDrawer state={state} taskId={openTaskId} onClose={() => setOpenTaskId(null)} command={command} toast={toast} />}
 
       <div className="toasts" aria-live="assertive">

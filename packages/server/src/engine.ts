@@ -159,7 +159,10 @@ export class SimulationEngine {
     if (planner) {
       // Start planned work
       for (const t of tasks.filter((t) => t.status === 'planned')) {
-        const free = can(t.kind).filter((a) => !busy.has(a.id));
+        // A task the Founder assigned waits for that agent; otherwise any free agent who can do it.
+        const free = t.assignee
+          ? (agents.some((a) => a.id === t.assignee) && !busy.has(t.assignee) && s.agents[t.assignee].capabilities.includes(t.kind) ? [s.agents[t.assignee]] : [])
+          : can(t.kind).filter((a) => !busy.has(a.id));
         if (free.length) out.push({ weight: 3, agents: [planner.id, free[0].id], drafts: () => this.#start(t, planner, this.#pickOne(free), agents) });
       }
       // Plan backlog

@@ -5,11 +5,12 @@ import { AgentDot } from './Bot.tsx';
 import { EvidenceTag, SourceTag, STATUS_COLOR, AgentName } from './ui.tsx';
 import { IconSearch } from './icons.tsx';
 import type { Command, CommandResult } from './api.ts';
+import type { NewTaskPreset } from './NewTask.tsx';
 
 const PRIORITY_RANK = { urgent: 0, high: 1, normal: 2, low: 3 } as const;
 
-export function Board({ state, command, toast, openTask }: {
-  state: State; command: (c: Command) => Promise<CommandResult>; toast: (m: string, t?: 'error' | 'ok') => void; openTask: (id: string) => void;
+export function Board({ state, command, toast, openTask, newTask }: {
+  state: State; command: (c: Command) => Promise<CommandResult>; toast: (m: string, t?: 'error' | 'ok') => void; openTask: (id: string) => void; newTask: (p: NewTaskPreset) => void;
 }) {
   const [dragging, setDragging] = useState<string | null>(null);
   const [over, setOver] = useState<TaskStatus | null>(null);
@@ -39,6 +40,7 @@ export function Board({ state, command, toast, openTask }: {
           <option value="">All projects</option>
           {state.projectOrder.map((id) => <option key={id} value={id}>{state.projects[id].name}</option>)}
         </select>
+        <button className="btn btn-primary new-task-btn" onClick={() => newTask({})}>+ New task</button>
         <span className="muted small hide-sm">Drag cards between columns, or open a card to move it. Illegal moves are refused with a reason.</span>
       </div>
       <div className="board" role="list">

@@ -10,6 +10,7 @@ import { ACTIVITY_LABEL, AgentName, SourceTag, timeAgo } from './ui.tsx';
 import { IconPause, IconPlay } from './icons.tsx';
 import type { Command, CommandResult } from './api.ts';
 import type { View } from './App.tsx';
+import type { NewTaskPreset } from './NewTask.tsx';
 
 // ------------------------------------------------------------------ layout
 
@@ -88,11 +89,12 @@ interface Props {
   command: (c: Command) => Promise<CommandResult>;
   toast: (msg: string, tone?: 'error' | 'ok') => void;
   openTask: (id: string) => void;
+  newTask: (p: NewTaskPreset) => void;
 }
 
 type Selection = { kind: 'agent'; id: string } | { kind: 'room'; id: OfficeZone } | null;
 
-export function Office({ state, recent, go, command, toast, openTask }: Props) {
+export function Office({ state, recent, go, command, toast, openTask, newTask }: Props) {
   const live = useMemo(() => officePlacements(state), [state]);
   // Pause All freezes the scene exactly as it was when the pause landed.
   const frozen = useRef<Record<string, OfficePlacement> | null>(null);
@@ -161,6 +163,7 @@ export function Office({ state, recent, go, command, toast, openTask }: Props) {
           <button className="hud-chip t-danger-chip" onClick={() => go('board')}><span className="hud-k">Blocked</span><span className="hud-v">{blocked.length}</span></button>
           <button className={`hud-chip t-warn-chip ${pending.length ? 'attn' : ''}`} onClick={() => go('inbox')}><span className="hud-k">Needs you</span><span className="hud-v">{pending.length}</span></button>
           <button className="hud-chip t-ok-chip" onClick={() => go('board')}><span className="hud-k">Done</span><span className="hud-v">{done.length}</span></button>
+          <button className="hud-new" onClick={() => newTask({})}>+ New task</button>
           <button className={`hud-pause ${state.paused ? 'resume' : ''}`} onClick={togglePause} aria-pressed={state.paused} aria-label={state.paused ? 'Resume all agents' : 'Pause all agents'}>
             {state.paused ? <><IconPlay width={14} />Resume</> : <><IconPause width={14} />Pause All</>}
           </button>
@@ -195,7 +198,7 @@ export function Office({ state, recent, go, command, toast, openTask }: Props) {
 
         <aside className="office-side" aria-live="polite">
           {sel?.kind === 'agent' && state.agents[sel.id]
-            ? <AgentCard state={state} recent={recent} id={sel.id} placement={placements[sel.id]} openTask={openTask} onClose={() => setSel(null)} />
+            ? <AgentCard state={state} recent={recent} id={sel.id} placement={placements[sel.id]} openTask={openTask} onClose={() => setSel(null)} giveJob={() => newTask({ assignee: sel.id })} />
             : sel?.kind === 'room'
               ? <RoomCard state={state} zone={sel.id} placements={placements} openTask={openTask} go={go} onClose={() => setSel(null)} select={(id) => setSel({ kind: 'agent', id })} />
               : <Roster state={state} placements={placements} select={(id) => setSel({ kind: 'agent', id })} />}
@@ -275,8 +278,8 @@ function OfficeBot({ state, id, index, n, placement, bubble, selected, onSelect 
 
 // ------------------------------------------------------------------ side panel
 
-function AgentCard({ state, recent, id, placement, openTask, onClose }: {
-  state: State; recent: JournalEvent[]; id: string; placement: OfficePlacement; openTask: (id: string) => void; onClose: () => void;
+function AgentCard({ state, recent, id, placement, openTask, onClose, giveJob }: {
+  state: State; recent: JournalEvent[]; id: string; placement: OfficePlacement; openTask: (id: string) => void; onClose: () => void; giveJob: () => void;
 }) {
   const a = state.agents[id];
   const p = state.presence[id];
@@ -301,6 +304,7 @@ function AgentCard({ state, recent, id, placement, openTask, onClose }: {
         <dd>{task ? <button className="link" onClick={() => openTask(task.id)}>{task.title}</button> : <span className="muted">None</span>}{task && <span className="muted small"> · {STATUS_LABEL[task.status]}</span>}</dd>
         <dt>Quota</dt><dd>{a.quota.kind === 'unknown' ? <span className="unknown">UNKNOWN</span> : `${a.quota.value} ${a.quota.unit}`}</dd>
       </dl>
+      {a.enabled && <button className="btn btn-primary give-job" onClick={giveJob}>Give {a.realName ?? a.name} a job</button>}
       <h4 className="side-sub">Last actions (journal)</h4>
       {mine.length ? (
         <ol className="side-events">

@@ -17,6 +17,8 @@ The Founder can:
 
 ![Virtual office](screenshots/office-desktop.png)
 
+Screenshots: `office-desktop`, `office-light-desktop`, `office-phone`, `give-a-job-desktop`, `give-a-job-phone`, `professional-mode-desktop`, `professional-mode-phone`, `kanban-desktop`, `kanban-phone`, `inbox-desktop`, `history-desktop` (all in `docs/screenshots/`).
+
 Nothing is connected to any AI provider, nothing ran unattended outside this Mac, and **$0 was spent**.
 
 ## Evidence labels used in this report
@@ -41,10 +43,12 @@ Nothing is connected to any AI provider, nothing ran unattended outside this Mac
 | Data-driven agent registry (4 agents, not hardcoded to 3) | Working | **VERIFIED** by tests |
 | Simulation engine (plan → assign → work → hand-off → review → approval) | Working | SIMULATED. All its events are marked `source: "simulated"`. |
 | Virtual office (default Mission Control view) | Working (first version) | **VERIFIED** where stated. Bot locations come from one pure function of journal state (`officePlacements`, in `packages/shared/src/office.ts`), and 6 tests check it: over 800 simulated steps every location is explained by the bot's journal activity and task status; bots never overlap; a new agent in the registry gets a desk and a bot with no code change; a disabled agent shows offline. `npm run check:ui` verifies one bot per agent, keyboard access to bots, rooms and the Founder's door, and that **Pause All freezes every bot** (positions unchanged over 2 s, 0 office animations running). Look and feel: checked by me in screenshots, desktop and phone, dark and light. |
+| Real names first | Working | **VERIFIED** by 2 tests and `npm run check:ui`. Every place an agent is named (office name tags, bot panel, activity stream, Board, task drawer, Inbox, History) shows the real AI first and the nickname second: ChatGPT (Atlas), Claude (Forge), Gemini (Lumen). Prism has no real AI behind it and is labeled "extra agent". This comes from a `realName` field in the agent registry. The existing demo journal got the names through 3 appended `agent.registered` profile updates; nothing was edited. All agents remain SIMULATED. |
+| New task, "Give a job", Assign to | Working | **VERIFIED** by 8 tests and `npm run check:ui`. The Founder can create a task (title, project, type, priority, acceptance criteria), optionally choosing who does it, from the office HUD, from a bot's panel ("Give Prism a job") or from the Board. Open tasks in Backlog or Planned get an "Assign to" control in the task drawer. Only agents whose skills fit the type of work can be chosen; the others are listed with the reason (for example "Gemini (Lumen) can't take design work: it does research and review"). The server enforces the same rule. These are real Founder actions (`source: live`). The simulation then starts the task with the agent you chose. Works by keyboard and at phone width. |
 | Office art | Original | All art is drawn in code by me (SVG pixel sprites and furniture). No asset packs, nothing third-party, no imitation of an existing game. |
 | UI: Mission Control, Kanban (drag and drop), Inbox, History, themes, professional mode, phone layout | Working | Checked by me in a browser, with screenshots in `docs/screenshots/`. Drag and drop and approve/reject were exercised by clicking. |
 | Reduced-motion support | Working | **VERIFIED** by `npm run check:ui`. With `prefers-reduced-motion: reduce` emulated in headless Chrome, running animations dropped to 0 (15 to 40 without it, depending on what the bots are doing). Under reduced motion bots jump to their spots instead of walking. |
-| Keyboard-only use | Working | **VERIFIED** by `npm run check:ui`, 18/18 checks: skip link first, every screen reachable, Pause All reachable, every office bot, room and the Founder's door reachable, Pause All freezes the office, open a card and move it without drag and drop, Escape returns focus to the card, approve in the Inbox, search History, visible focus ring. |
+| Keyboard-only use | Working | **VERIFIED** by `npm run check:ui`, 23/23 checks: skip link first, every screen reachable, Pause All reachable, every office bot, room and the Founder's door reachable, name tags show real names first, Pause All freezes the office, give a bot a job from its panel, Assign refuses an unfit agent with a reason and accepts a fit one, open a card and move it without drag and drop, Escape returns focus to the card, approve in the Inbox, search History, visible focus ring. |
 | Automated accessibility (axe-core 4.14) | Working | **VERIFIED**: 0 violations of any severity on the virtual office, professional mode, Board, Inbox and History, in both dark and light themes (10 combinations). The office first had 2 issue types (button names not matching visible text, heading order), both fixed. It found 4 issue types (light-theme contrast, missing ARIA role, unfocusable scroll region, heading order), all fixed. Full results in `docs/evidence/ui-checks.json`. |
 | Phase 0 audit of Music Central Intelligence ([doc](music-central-intelligence-audit.md)) | Done | VERIFIED for what was read at commit c89da0c. The recommendations are PROPOSAL. Nothing was written to that repository. Added at the Founder's request. |
 | Test actions never recorded as the Founder | Working | **VERIFIED** by 4 new tests and by `npm run check:ui`. The UI check now builds the app and runs its own server on a throwaway journal in a temp folder. That server records every command as `automated-check`, never as the Founder. The last run wrote 7 `automated-check` events and 0 Founder events. History and the activity stream label these AUTOMATED CHECK. |
@@ -54,7 +58,7 @@ Nothing is connected to any AI provider, nothing ran unattended outside this Mac
 
 ## Tests
 
-Command `npm test` (Node built-in test runner) last result: **35 passed, 0 failed**. They cover:
+Command `npm test` (Node built-in test runner) last result: **45 passed, 0 failed**. They cover:
 
 - state machine transitions and atomic batches
 - journal persistence and replay after restart
@@ -65,12 +69,14 @@ Command `npm test` (Node built-in test runner) last result: **35 passed, 0 faile
 - agent disable
 - HTTP/SSE API smoke test
 - virtual office placement (6 tests, listed above)
+- real names first, and the profile update for older journals (2)
+- New task / Assign to: capability rules, reasons, Founder attribution, the simulation honoring your choice (8)
 
 `npm run typecheck` and `npm run build` also pass.
 
 Command `npm run check:ui` (local headless Chrome plus axe-core, needs `npm run dev`), last result: **all passed**.
 - reduced motion: 0 running animations
-- keyboard: 18/18
+- keyboard: 23/23
 - axe: 0 violations across 10 screen/theme combinations
 
 The check runs on its own throwaway journal (deleted afterwards) and never touches the demo.
@@ -119,7 +125,7 @@ The journal is append-only, so nothing was edited or deleted. Two correction eve
 
 ## Approval requests for the Founder
 
-1. **Try the virtual office** (`npm run dev`, then http://localhost:5173) and say what to change. It is a first version.
+1. **Try the virtual office and "Give a job"** (`npm run dev`, then http://localhost:5173) and say what to change. It is a first version.
 2. **Review and merge** the pull request for `phase-0-1-foundation`. I will not merge it myself.
 3. **Accept ADR 0001** (TypeScript + npm workspaces, local SQLite journal, Postgres and cloud deferred, virtual office as default view).
 4. **Start Phase 2?** Read-only discovery of GitHub and the Obsidian vaults above. Which vaults should it read: only Music-Central-Intel, or all five?

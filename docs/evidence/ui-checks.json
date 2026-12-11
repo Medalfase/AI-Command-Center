@@ -1,9 +1,9 @@
 {
-  "ranAt": "2026-12-11T02:52:33.858Z",
+  "ranAt": "2026-12-11T03:06:27.716Z",
   "journal": "throwaway (temp folder, deleted after the run)",
   "commandActor": "automated-check",
   "reducedMotion": {
-    "runningAnimationsNormal": 16,
+    "runningAnimationsNormal": 17,
     "runningAnimationsReduced": 0,
     "mediaQueryMatched": true
   },
@@ -51,7 +51,7 @@
     {
       "name": "Office: open a bot's panel with the keyboard",
       "ok": true,
-      "detail": "20 Tab presses, panel shows \"ChatGPT (Atlas)\""
+      "detail": "21 Tab presses, panel shows \"ChatGPT (Atlas)\""
     },
     {
       "name": "Office: rooms are reachable by keyboard",
@@ -69,9 +69,29 @@
       "detail": "0 office animations running while paused"
     },
     {
+      "name": "Office: give a bot a job with the keyboard (New task dialog, assignee preset)",
+      "ok": true,
+      "detail": "T-9650E2 → designer, planned"
+    },
+    {
+      "name": "New task is journaled as the check harness (the Founder in real use), source live",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Assign: an agent that can’t do the work is refused with a reason",
+      "ok": true,
+      "detail": "Prism can’t take research work: it does design and code."
+    },
+    {
+      "name": "Assign: give a task to a capable agent with the keyboard",
+      "ok": true,
+      "detail": "→ researcher"
+    },
+    {
       "name": "Board: reach a card by keyboard",
       "ok": true,
-      "detail": "12 Tab presses"
+      "detail": "15 Tab presses"
     },
     {
       "name": "Board: Enter opens the task with focus inside the dialog",
@@ -96,7 +116,7 @@
     {
       "name": "History: search the journal by keyboard",
       "ok": true,
-      "detail": "29 rows"
+      "detail": "35 rows"
     },
     {
       "name": "Focused controls show a visible focus ring",
@@ -106,7 +126,7 @@
     {
       "name": "No event in the check journal is attributed to the Founder",
       "ok": true,
-      "detail": "9 events recorded as automated-check, 0 as Founder"
+      "detail": "17 events recorded as automated-check, 0 as Founder"
     }
   ],
   "axe": {
@@ -122,5 +142,5 @@
     "light/history": []
   },
   "founderEventsWritten": 0,
-  "automatedCheckEventsWritten": 9
+  "automatedCheckEventsWritten": 17
 }

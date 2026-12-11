@@ -3,6 +3,7 @@ import { agentFullName, describeEvent, effectiveActor, STATUS_LABEL } from '@acc
 import type { JournalEvent, State } from '@acc/shared';
 import { AgentDot } from './Bot.tsx';
 import { Office } from './Office.tsx';
+import type { NewTaskPreset } from './NewTask.tsx';
 import { ACTIVITY_LABEL, ActorTag, AgentName, SourceTag, STATUS_COLOR, timeAgo } from './ui.tsx';
 import { IconAlert, IconArrow, IconCheck, IconX } from './icons.tsx';
 import type { Command, CommandResult } from './api.ts';
@@ -16,9 +17,10 @@ interface Props {
   command: (c: Command) => Promise<CommandResult>;
   toast: (msg: string, tone?: 'error' | 'ok') => void;
   openTask: (id: string) => void;
+  newTask: (p: NewTaskPreset) => void;
 }
 
-export function MissionControl({ state, recent, mode, go, command, toast, openTask }: Props) {
+export function MissionControl({ state, recent, mode, go, command, toast, openTask, newTask }: Props) {
   const tasks = state.taskOrder.map((id) => state.tasks[id]);
   const pending = state.approvalOrder.map((id) => state.approvals[id]).filter((a) => a.status === 'pending');
   const active = tasks.filter((t) => t.status === 'in_progress' || t.status === 'in_review');
@@ -28,7 +30,7 @@ export function MissionControl({ state, recent, mode, go, command, toast, openTa
   return (
     <div className="mission">
       {mode === 'lively' ? (
-        <Office state={state} recent={recent} go={go} command={command} toast={toast} openTask={openTask} />
+        <Office state={state} recent={recent} go={go} command={command} toast={toast} openTask={openTask} newTask={newTask} />
       ) : (
         <>
           <section className="stats" aria-label="At a glance">
