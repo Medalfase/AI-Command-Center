@@ -40,6 +40,7 @@ Nothing is connected to any AI provider, nothing ran unattended outside this Mac
 | Reduced-motion support | Working | **VERIFIED** by `npm run check:ui`. With `prefers-reduced-motion: reduce` emulated in headless Chrome, running animations dropped to 0 (24 without it). |
 | Keyboard-only use | Working | **VERIFIED** by `npm run check:ui`, 13/13 checks: skip link first, every screen reachable, Pause All reachable, open a card and move it without drag and drop, Escape returns focus to the card, approve in the Inbox, search History, visible focus ring. |
 | Automated accessibility (axe-core 4.14) | Working | **VERIFIED**: 0 violations of any severity on Mission Control, Board, Inbox and History, in both dark and light themes. It found 4 issue types (light-theme contrast, missing ARIA role, unfocusable scroll region, heading order), all fixed. Full results in `docs/evidence/ui-checks.json`. |
+| Phase 0 audit of Music Central Intelligence ([doc](music-central-intelligence-audit.md)) | Done | VERIFIED for what was read at commit c89da0c. The recommendations are PROPOSAL. Nothing was written to that repository. Added at the Founder's request. |
 | Test actions never recorded as the Founder | Working | **VERIFIED** by 4 new tests and by `npm run check:ui`. The UI check now builds the app and runs its own server on a throwaway journal in a temp folder. That server records every command as `automated-check`, never as the Founder. The last run wrote 7 `automated-check` events and 0 Founder events. History and the activity stream label these AUTOMATED CHECK. |
 | Screen-reader use (VoiceOver) | Not run | **UNTESTED.** axe covers labels and roles, but no one has listened with a screen reader. The task drawer was not separately axe-scanned. |
 | PWA install on a phone | Manifest present | **UNTESTED.** Not installed on a device, and the server is localhost-only on purpose. |
@@ -106,6 +107,6 @@ The journal is append-only, so nothing was edited or deleted. Two correction eve
 
 1. **Review and merge** the pull request for `phase-0-1-foundation` once you've tried the demo. I will not merge it myself.
 2. **Accept ADR 0001** (TypeScript + npm workspaces, local SQLite journal, Postgres and cloud deferred).
-3. **Music Central Intelligence:** where does it live, and may I read it (read-only) for the Phase 0 audit?
+3. **Music Central Intelligence:** the read-only audit is done ([doc](music-central-intelligence-audit.md)). Is the vault checked out on this Mac, and where? May the Command Center read it locally, read-only, in Phase 2?
 4. **Gemini plan:** which Google plan do you have, and is it a personal account or Workspace? This decides whether the Google pilot path applies.
 5. **Phase 3 direction (later, no action now):** if you approve a live pilot when we get there, which provider first? My proposal is Google if your plan qualifies, otherwise Claude after asking Anthropic support about "ordinary use".

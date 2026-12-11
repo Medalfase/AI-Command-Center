@@ -5,8 +5,8 @@ Status legend: ✅ done · 🟡 in progress · ⬜ not started. Every gate below
 ## M0 — Phase 0 audit and architecture (this branch)
 - ✅ Read the requirements. A Council review found weaknesses (below).
 - ✅ ADR 0001: architecture, event journal, approvals, evidence labels, cost firewall.
-- ✅ Provider capability matrix. Every unverified cell is marked UNKNOWN / TO VERIFY.
-- ⬜ Read-only audit of Music Central Intelligence. **Needs Founder approval and a pointer to where it lives.**
+- ✅ Provider capability matrix, researched from official public docs with citations. Anything unconfirmed is UNKNOWN / TO VERIFY.
+- ✅ Read-only audit of Music Central Intelligence: [music-central-intelligence-audit.md](music-central-intelligence-audit.md) (commit c89da0c, nothing written there). Open questions: where the local checkout lives, and whether Phase 2 may read it.
 - **Gate:** realistic architecture accepted, no false live claims, $0 spent.
 
 ## M1 — Phase 1 vertical slice (this branch)
