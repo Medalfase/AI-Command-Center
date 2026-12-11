@@ -2,7 +2,8 @@
 // event in the journal; state is a projection of those events (see reducer.ts).
 
 export type Source = 'simulated' | 'live';
-export type Actor = 'founder' | 'system' | `agent:${string}`;
+/** 'automated-check' is a test harness acting through the Founder's controls; it is never shown as the Founder. */
+export type Actor = 'founder' | 'automated-check' | 'system' | `agent:${string}`;
 
 export const TASK_STATUSES = [
   'backlog',
@@ -163,6 +164,8 @@ interface EventPayloads {
   'usage.recorded': { agentId: string; requests: number; durationMs: number; tokens: number | null; costUsd: number };
   'system.paused': { reason?: string };
   'system.resumed': Record<string, never>;
+  /** Append-only correction: re-attributes earlier events without editing them. */
+  'journal.annotated': { seqs: number[]; attributedTo: Actor; note: string };
 }
 
 export type EventType = keyof EventPayloads;
@@ -201,4 +204,6 @@ export interface State {
   /** Initial ceiling is $0; only approved spending approvals raise it. */
   baseSpendCeilingUsd: number;
   spentUsd: number;
+  /** Corrections from journal.annotated, keyed by the corrected event's seq. */
+  annotations: Record<number, { attributedTo: Actor; note: string; bySeq: number }>;
 }

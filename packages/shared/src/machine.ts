@@ -13,6 +13,8 @@ export const TRANSITIONS: Record<TaskStatus, readonly TaskStatus[]> = {
 };
 
 export const isAgent = (a: Actor): boolean => a.startsWith('agent:');
+/** Actors allowed to use the Founder's controls: the Founder, or a test harness labeled as such. */
+export const isFounderControl = (a: Actor): boolean => a === 'founder' || a === 'automated-check';
 export const agentIdOf = (a: Actor): string | undefined => (isAgent(a) ? a.slice(6) : undefined);
 
 export function spendCeiling(state: State): number {
@@ -52,7 +54,7 @@ export function checkMove(state: State, taskId: string, to: TaskStatus, actor: A
       return 'This task needs the Founder’s approval before it can be completed';
     }
   }
-  if (task.status === 'awaiting_approval' && to === 'in_progress' && actor !== 'founder' && actor !== 'system') {
+  if (task.status === 'awaiting_approval' && to === 'in_progress' && !isFounderControl(actor) && actor !== 'system') {
     return 'Only the Founder can send a task back from approval';
   }
   return null;
@@ -80,7 +82,7 @@ export function validate(state: State, e: EventDraft): string | null {
       return checkMove(state, e.payload.taskId, e.payload.to, e.actor);
     }
     case 'approval.resolved': {
-      if (e.actor !== 'founder') return 'Only the Founder can resolve approvals';
+      if (!isFounderControl(e.actor)) return 'Only the Founder can resolve approvals';
       const a = state.approvals[e.payload.approvalId];
       if (!a) return 'Unknown approval';
       if (a.status !== 'pending') return 'Approval was already resolved';
@@ -121,6 +123,10 @@ export function validate(state: State, e: EventDraft): string | null {
       return null;
     case 'task.created':
       if (state.tasks[e.payload.task.id]) return 'Duplicate task id';
+      return null;
+    case 'journal.annotated':
+      if (e.actor !== 'system') return 'Only the system can append journal corrections';
+      if (!e.payload.seqs.length || e.payload.seqs.some((n) => !Number.isInteger(n) || n < 1 || n > state.seq)) return 'Corrections must point at existing events';
       return null;
     default:
       return null;

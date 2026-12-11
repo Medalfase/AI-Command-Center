@@ -1,16 +1,33 @@
-// Automated UI checks against the running app (`npm run dev` first):
+// Automated UI checks. They never touch the demo journal: the script builds the client,
+// starts its own server on a throwaway journal in a temp folder, and that server records
+// every command as "automated-check", never as the Founder. Checks:
 //   1. reduced motion: with prefers-reduced-motion emulated, no animation keeps running
 //   2. keyboard-only: reach every screen, open a card, move it, approve, search, all without a mouse
 //   3. accessibility: axe-core on every screen in dark and light themes
-// Exits non-zero when a check fails. Usage: npm run check:ui
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+// Exits non-zero when a check fails. Usage: npm run check:ui (no dev server needed)
+import { readFileSync, writeFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { spawn, execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { launch, sleep, BASE } from './cdp.mjs';
+import { launch, sleep } from './cdp.mjs';
+
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
+const PORT = 8799;
+const BASE = `http://127.0.0.1:${PORT}`;
+execFileSync('npm', ['run', 'build'], { cwd: ROOT, stdio: 'ignore' });
+const dataDir = mkdtempSync(join(tmpdir(), 'acc-check-'));
+const server = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'packages/server/src/main.ts'], {
+  cwd: ROOT, stdio: 'ignore',
+  env: { ...process.env, ACC_DB: join(dataDir, 'journal.db'), PORT: String(PORT), ACC_COMMAND_ACTOR: 'automated-check', ACC_TICK_MS: '250' },
+});
+const stopServer = () => { server.kill(); rmSync(dataDir, { recursive: true, force: true }); };
+for (let i = 0; i < 50; i++) { try { await fetch(`${BASE}/api/state`); break; } catch { await sleep(200); } }
 
 const require = createRequire(import.meta.url);
 const AXE = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
-const results = { ranAt: new Date().toISOString(), reducedMotion: {}, keyboard: [], axe: {} };
+const results = { ranAt: new Date().toISOString(), journal: 'throwaway (temp folder, deleted after the run)', commandActor: 'automated-check', reducedMotion: {}, keyboard: [], axe: {} };
 let failed = false;
 const check = (name, ok, detail = '') => {
   results.keyboard.push({ name, ok, detail });
@@ -40,7 +57,9 @@ try {
   await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
 
   // ------------------------------------------------------------ 1. reduced motion
-  const running = `document.getAnimations().filter(a => a.playState === 'running').length`;
+  // "Running" = a visible animation: longer than 1 ms or looping. Under reduced motion, CSS
+  // shortens every animation to 0.001 ms once, so a just-arrived card can't count as motion.
+  const running = `document.getAnimations().filter(a => { const t = a.effect?.getComputedTiming?.(); return a.playState === 'running' && t && (t.iterations === Infinity || t.duration > 1); }).length`;
   await go('mission');
   const normal = await evaluate(running);
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
@@ -91,9 +110,11 @@ try {
     check('Board: Escape closes the dialog and returns focus to the card', back);
   }
 
+  // Inbox: approve with the keyboard. Wait for the fresh simulation to request an approval,
+  // then pause again so a new request can't land while we count.
   if (!wasPaused) await api('/api/commands', { type: 'resume_all' });
-
-  // Inbox: approve with the keyboard.
+  for (let i = 0; i < 120; i++) { if (Object.values((await api('/api/state')).state.approvals).some((a) => a.status === 'pending')) break; await sleep(500); }
+  await api('/api/commands', { type: 'pause_all', reason: 'UI keyboard check' });
   const pendingBefore = Object.values((await api('/api/state')).state.approvals).filter((a) => a.status === 'pending').length;
   await go('inbox', { settle: 1500 });
   if (!pendingBefore) check('Inbox: an approval is pending to test with', false, 'none pending right now');
@@ -103,6 +124,7 @@ try {
     const pendingAfter = Object.values((await api('/api/state')).state.approvals).filter((a) => a.status === 'pending').length;
     check('Inbox: approve with the keyboard', n > 0 && pendingAfter < pendingBefore, `${pendingBefore} → ${pendingAfter} pending`);
   }
+  await api('/api/commands', { type: 'resume_all' });
 
   // History: search with the keyboard.
   await go('history', { settle: 1500 });
@@ -135,8 +157,15 @@ try {
       for (const x of serious) for (const smp of x.sample) console.log(`    ${x.id}: ${smp}`);
     }
   }
+  // Prove the run left nothing attributed to the Founder.
+  // (search matches actor, type and payload text; keep only exact actor matches)
+  const founderEvents = (await api('/api/events?q=founder&limit=500')).events.filter((e) => e.actor === 'founder').length;
+  const checkEvents = (await api('/api/events?q=automated-check&limit=500')).events.filter((e) => e.actor === 'automated-check').length;
+  Object.assign(results, { founderEventsWritten: founderEvents, automatedCheckEventsWritten: checkEvents });
+  check('No event in the check journal is attributed to the Founder', founderEvents === 0 && checkEvents > 0, `${checkEvents} events recorded as automated-check, ${founderEvents} as Founder`);
 } finally {
   await b.close();
+  stopServer();
 }
 
 const out = fileURLToPath(new URL('../docs/evidence/', import.meta.url));

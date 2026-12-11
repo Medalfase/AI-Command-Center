@@ -54,7 +54,8 @@ One TypeScript repository using **npm workspaces**:
 States: `backlog → planned → in_progress → in_review → awaiting_approval → completed`, plus a distinct `blocked` state reachable from planned, in progress and in review. The transition table lives in `packages/shared/src/machine.ts`. These rules are enforced in code:
 
 - A task that `requiresApproval` cannot reach `completed` without a matching **approved** approval record.
-- Agents (simulated or live) can never approve. Only the actor `founder` can resolve an approval.
+- Agents (simulated or live) can never approve. Only the actor `founder` can resolve an approval. The one exception is `automated-check`: a test harness that runs only on its own throwaway journal and is always shown as a test, never as the Founder.
+- Mistakes in the journal are never edited. A `journal.annotated` event is appended that re-attributes earlier events, and the UI shows the corrected attribution.
 
 ## Approvals are first-class records
 

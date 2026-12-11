@@ -4,12 +4,13 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import type { Store } from './store.ts';
-import { runCommand, type Command } from './commands.ts';
+import { runCommand, type Command, type CommandActor } from './commands.ts';
 import type { SimulationEngine } from './engine.ts';
 
 const MIME: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png' };
 
-export function createApp(store: Store, engine: SimulationEngine | undefined, staticDir?: string) {
+export function createApp(store: Store, engine: SimulationEngine | undefined, staticDir?: string, opts: { commandActor?: CommandActor } = {}) {
+  const commandActor = opts.commandActor ?? 'founder';
   const json = (res: ServerResponse, code: number, body: unknown) => {
     res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' });
     res.end(JSON.stringify(body));
@@ -27,7 +28,7 @@ export function createApp(store: Store, engine: SimulationEngine | undefined, st
     const url = new URL(req.url ?? '/', 'http://localhost');
     try {
       if (url.pathname === '/api/state' && req.method === 'GET') {
-        return json(res, 200, { state: store.state, engine: { running: engine?.running ?? false, tickMs: engine?.tickMs } });
+        return json(res, 200, { state: store.state, engine: { running: engine?.running ?? false, tickMs: engine?.tickMs }, commandActor });
       }
       if (url.pathname === '/api/events' && req.method === 'GET') {
         const p = url.searchParams;
@@ -52,7 +53,7 @@ export function createApp(store: Store, engine: SimulationEngine | undefined, st
       if (url.pathname === '/api/commands' && req.method === 'POST') {
         let cmd: Command;
         try { cmd = JSON.parse(await readBody(req)); } catch { return json(res, 400, { ok: false, error: 'Invalid JSON' }); }
-        const r = runCommand(store, cmd);
+        const r = runCommand(store, cmd, commandActor);
         return json(res, r.ok ? 200 : 409, r.ok ? { ok: true, seq: store.state.seq } : r);
       }
       if (url.pathname.startsWith('/api/')) return json(res, 404, { error: 'Not found' });

@@ -21,6 +21,7 @@ export function initialState(): State {
     paused: false,
     baseSpendCeilingUsd: 0,
     spentUsd: 0,
+    annotations: {},
   };
 }
 
@@ -133,6 +134,11 @@ export function reduce(state: State, e: JournalEvent): State {
       return { ...s, paused: true, pausedAt: e.ts };
     case 'system.resumed':
       return { ...s, paused: false, pausedAt: undefined };
+    case 'journal.annotated': {
+      const annotations = { ...s.annotations };
+      for (const seq of e.payload.seqs) annotations[seq] = { attributedTo: e.payload.attributedTo, note: e.payload.note, bySeq: e.seq };
+      return { ...s, annotations };
+    }
     default:
       return s;
   }

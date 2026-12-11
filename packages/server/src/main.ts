@@ -18,11 +18,15 @@ const engine = new SimulationEngine(store, { tickMs: Number(process.env.ACC_TICK
 engine.start();
 
 const dist = `${root}packages/client/dist`;
-const server = createApp(store, engine, existsSync(dist) ? dist : undefined);
+// ACC_COMMAND_ACTOR=automated-check is used by the UI test harness on a throwaway journal,
+// so nothing a test does is ever recorded as the Founder.
+const commandActor = process.env.ACC_COMMAND_ACTOR === 'automated-check' ? 'automated-check' : 'founder';
+const server = createApp(store, engine, existsSync(dist) ? dist : undefined, { commandActor });
 server.listen(port, host, () => {
   console.log(`AI Command Center API on http://${host}:${port}`);
   console.log(`journal ${dbPath}: ${journal.count()} events${seeded ? ' (seeded)' : ' (replayed)'}; paused=${store.state.paused}`);
   console.log('SIMULATION MODE: no AI providers are connected; all agent activity is simulated.');
+  if (commandActor !== 'founder') console.log(`Commands on this server are recorded as "${commandActor}", not the Founder.`);
 });
 
 const shutdown = () => { engine.dispose(); server.close(); journal.close(); process.exit(0); };

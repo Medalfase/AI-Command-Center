@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { describeEvent, STATUS_LABEL } from '@acc/shared';
+import { describeEvent, effectiveActor, STATUS_LABEL } from '@acc/shared';
 import type { JournalEvent, State, Task } from '@acc/shared';
 import { Bot, AgentDot } from './Bot.tsx';
-import { ACTIVITY_LABEL, SourceTag, STATUS_COLOR, timeAgo } from './ui.tsx';
+import { ACTIVITY_LABEL, ActorTag, SourceTag, STATUS_COLOR, timeAgo } from './ui.tsx';
 import { IconAlert, IconArrow, IconCheck, IconX } from './icons.tsx';
 import type { Command, CommandResult } from './api.ts';
 import type { View } from './App.tsx';
@@ -208,7 +208,7 @@ function AgentList({ state, openTask }: { state: State; openTask: (id: string) =
 
 // ------------------------------------------------------------------ stream
 
-const STREAM_TYPES = new Set(['message.sent', 'task.moved', 'approval.requested', 'approval.resolved', 'evidence.added', 'artifact.handoff', 'system.paused', 'system.resumed', 'task.created', 'agent.enabled']);
+const STREAM_TYPES = new Set(['message.sent', 'task.moved', 'approval.requested', 'approval.resolved', 'evidence.added', 'artifact.handoff', 'system.paused', 'system.resumed', 'task.created', 'agent.enabled', 'journal.annotated']);
 
 function ActivityStream({ state, recent }: { state: State; recent: JournalEvent[] }) {
   const items = useMemo(() => recent.filter((e) => STREAM_TYPES.has(e.type)).slice(-40).reverse(), [recent]);
@@ -218,16 +218,18 @@ function ActivityStream({ state, recent }: { state: State; recent: JournalEvent[
   return (
     <ol className="stream" tabIndex={0} aria-label="Activity, newest first" aria-live="polite" aria-relevant="additions">
       {items.map((e) => {
-        const agentId = e.actor.startsWith('agent:') ? e.actor.slice(6) : undefined;
+        const actor = effectiveActor(state, e);
+        const agentId = actor.startsWith('agent:') ? actor.slice(6) : undefined;
         const agent = agentId ? state.agents[agentId] : undefined;
         const important = e.type === 'approval.requested' || e.type === 'system.paused' || (e.type === 'task.moved' && (e.payload.to === 'blocked' || e.payload.to === 'completed'));
         const text = e.type === 'message.sent' ? e.payload.message.text : describeEvent(state, e);
         return (
           <li key={e.seq} className={`stream-item ${important ? 'important' : ''} type-${e.type.replace('.', '-')}`} data-to={e.type === 'task.moved' ? e.payload.to : undefined}>
-            {agent ? <AgentDot color={agent.color} name={agent.name} size={26} /> : <span className={`agent-dot sys ${e.actor === 'founder' ? 'founder' : ''}`} style={{ width: 26, height: 26 }}>{e.actor === 'founder' ? 'G' : '•'}</span>}
+            {agent ? <AgentDot color={agent.color} name={agent.name} size={26} /> : <span className={`agent-dot sys ${actor === 'founder' ? 'founder' : ''}`} style={{ width: 26, height: 26 }}>{actor === 'founder' ? 'G' : '•'}</span>}
             <div className="grow">
               <div className="stream-meta">
-                <span className="strong">{agent?.name ?? (e.actor === 'founder' ? 'You' : 'System')}</span>
+                <span className="strong">{agent?.name ?? (actor === 'founder' ? 'You' : actor === 'automated-check' ? 'Automated check' : 'System')}</span>
+                <ActorTag actor={actor} corrected={!!state.annotations?.[e.seq]} />
                 {e.type === 'task.moved' && e.payload.to === 'blocked' && <IconAlert width={13} className="t-danger" />}
                 <span className="muted small">{timeAgo(e.ts)}</span>
                 <SourceTag source={e.source} compact />

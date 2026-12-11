@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { describeEvent } from '@acc/shared';
+import { describeEvent, effectiveActor } from '@acc/shared';
 import type { JournalEvent, State } from '@acc/shared';
 import { searchEvents } from './api.ts';
-import { clock, SourceTag } from './ui.tsx';
+import { ActorTag, clock, SourceTag } from './ui.tsx';
 import { IconSearch } from './icons.tsx';
 
 const TYPES = [
@@ -57,6 +57,7 @@ export function History({ state }: { state: State }) {
             <span className="mono muted">{clock(e.ts)}</span>
             <span className={`type-pill t-${e.type.split('.')[0]}`}>{e.type}</span>
             <span className="grow journal-text">{describeEvent(state, e)}</span>
+            <ActorTag actor={effectiveActor(state, e)} corrected={!!state.annotations?.[e.seq]} />
             <SourceTag source={e.source} compact />
           </li>
         ))}

@@ -40,12 +40,13 @@ Nothing is connected to any AI provider, nothing ran unattended outside this Mac
 | Reduced-motion support | Working | **VERIFIED** by `npm run check:ui`. With `prefers-reduced-motion: reduce` emulated in headless Chrome, running animations dropped to 0 (24 without it). |
 | Keyboard-only use | Working | **VERIFIED** by `npm run check:ui`, 13/13 checks: skip link first, every screen reachable, Pause All reachable, open a card and move it without drag and drop, Escape returns focus to the card, approve in the Inbox, search History, visible focus ring. |
 | Automated accessibility (axe-core 4.14) | Working | **VERIFIED**: 0 violations of any severity on Mission Control, Board, Inbox and History, in both dark and light themes. It found 4 issue types (light-theme contrast, missing ARIA role, unfocusable scroll region, heading order), all fixed. Full results in `docs/evidence/ui-checks.json`. |
+| Test actions never recorded as the Founder | Working | **VERIFIED** by 4 new tests and by `npm run check:ui`. The UI check now builds the app and runs its own server on a throwaway journal in a temp folder. That server records every command as `automated-check`, never as the Founder. The last run wrote 7 `automated-check` events and 0 Founder events. History and the activity stream label these AUTOMATED CHECK. |
 | Screen-reader use (VoiceOver) | Not run | **UNTESTED.** axe covers labels and roles, but no one has listened with a screen reader. The task drawer was not separately axe-scanned. |
 | PWA install on a phone | Manifest present | **UNTESTED.** Not installed on a device, and the server is localhost-only on purpose. |
 
 ## Tests
 
-Command `npm test` (Node built-in test runner) last result: **25 passed, 0 failed**. They cover:
+Command `npm test` (Node built-in test runner) last result: **29 passed, 0 failed**. They cover:
 
 - state machine transitions and atomic batches
 - journal persistence and replay after restart
@@ -63,7 +64,13 @@ Command `npm run check:ui` (local headless Chrome plus axe-core, needs `npm run 
 - keyboard: 13/13
 - axe: 0 violations across 8 screen/theme combinations
 
-Side effect: to keep the Board check stable, the script pauses and resumes the simulation and approves one simulated item in the local demo. Those actions are journaled as Founder actions in the local demo database only.
+The check runs on its own throwaway journal (deleted afterwards) and never touches the demo.
+
+**Correction (honesty fix).** Before this change, some test actions were written to the local demo journal as if the Founder made them:
+- 8 by Claude testing by hand: a drag, Pause/Resume through the API, one approve, one reject
+- 18 by the first runs of the UI check script
+
+The journal is append-only, so nothing was edited or deleted. Two correction events (`journal.annotated`, #3614 and #3615) were appended. They re-attribute those 26 events to `automated-check`, and History now shows them as TEST · CORRECTED. As far as the journal shows, the Founder has not yet acted in the demo.
 
 ## Costs
 

@@ -1,7 +1,9 @@
 {
-  "ranAt": "2026-12-11T01:53:48.519Z",
+  "ranAt": "2026-12-11T02:03:19.488Z",
+  "journal": "throwaway (temp folder, deleted after the run)",
+  "commandActor": "automated-check",
   "reducedMotion": {
-    "runningAnimationsNormal": 24,
+    "runningAnimationsNormal": 34,
     "runningAnimationsReduced": 0,
     "mediaQueryMatched": true
   },
@@ -39,7 +41,7 @@
     {
       "name": "Board: reach a card by keyboard",
       "ok": true,
-      "detail": "13 Tab presses"
+      "detail": "12 Tab presses"
     },
     {
       "name": "Board: Enter opens the task with focus inside the dialog",
@@ -59,17 +61,22 @@
     {
       "name": "Inbox: approve with the keyboard",
       "ok": true,
-      "detail": "10 → 9 pending"
+      "detail": "3 → 2 pending"
     },
     {
       "name": "History: search the journal by keyboard",
       "ok": true,
-      "detail": "100 rows"
+      "detail": "23 rows"
     },
     {
       "name": "Focused controls show a visible focus ring",
       "ok": true,
       "detail": "solid"
+    },
+    {
+      "name": "No event in the check journal is attributed to the Founder",
+      "ok": true,
+      "detail": "7 events recorded as automated-check, 0 as Founder"
     }
   ],
   "axe": {
@@ -81,5 +88,7 @@
     "light/board": [],
     "light/inbox": [],
     "light/history": []
-  }
+  },
+  "founderEventsWritten": 0,
+  "automatedCheckEventsWritten": 7
 }

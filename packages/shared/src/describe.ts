@@ -4,13 +4,19 @@ import { STATUS_LABEL } from './types.ts';
 
 export function actorName(state: State, actor: string): string {
   if (actor === 'founder') return 'Founder';
+  if (actor === 'automated-check') return 'Automated check';
   if (actor === 'system') return 'System';
   const id = actor.startsWith('agent:') ? actor.slice(6) : actor;
   return state.agents[id]?.name ?? id;
 }
 
+/** Who really did it: a later journal.annotated correction overrides the recorded actor. */
+export function effectiveActor(state: State, e: JournalEvent): string {
+  return state.annotations?.[e.seq]?.attributedTo ?? e.actor;
+}
+
 export function describeEvent(state: State, e: JournalEvent): string {
-  const who = actorName(state, e.actor);
+  const who = actorName(state, effectiveActor(state, e));
   const task = (id: string) => state.tasks[id]?.title ?? id;
   switch (e.type) {
     case 'agent.registered': return `${e.payload.agent.name} joined as ${e.payload.agent.roleLabel}`;
@@ -29,5 +35,6 @@ export function describeEvent(state: State, e: JournalEvent): string {
     case 'usage.recorded': return `${actorName(state, 'agent:' + e.payload.agentId)} used ${e.payload.requests} request · $${e.payload.costUsd.toFixed(2)}`;
     case 'system.paused': return `${who} paused all agents`;
     case 'system.resumed': return `${who} resumed agents`;
+    case 'journal.annotated': return `Correction: ${e.payload.seqs.length} earlier event${e.payload.seqs.length === 1 ? '' : 's'} re-attributed to ${actorName(state, e.payload.attributedTo)}. ${e.payload.note}`;
   }
 }

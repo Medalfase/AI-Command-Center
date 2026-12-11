@@ -1,5 +1,11 @@
 import type { EvidenceLabel, Source, TaskStatus } from '@acc/shared';
 
+/** Marks anything not done by the Founder through the Founder's controls: tests and corrections. */
+export function ActorTag({ actor, corrected }: { actor: string; corrected?: boolean }) {
+  if (actor !== 'automated-check') return null;
+  return <span className="tag tag-check" title={corrected ? 'Recorded as the Founder, later corrected by an appended journal event: this was a test, not the Founder' : 'Done by an automated check, not the Founder'}>{corrected ? 'TEST · CORRECTED' : 'AUTOMATED CHECK'}</span>;
+}
+
 export function SourceTag({ source, compact }: { source: Source; compact?: boolean }) {
   return source === 'simulated'
     ? <span className="tag tag-sim" title="Simulated: not a real AI action">{compact ? 'SIM' : 'SIMULATED'}</span>
