@@ -1,6 +1,6 @@
 # ADR 0003: Permissions, agent health and backups
 
-**Status:** Proposed · **Date:** 2026-12-11
+**Status:** Accepted (Founder, 2026-12-11, by merging PRs 1–3) · **Date:** 2026-12-11
 
 ## Permissions
 

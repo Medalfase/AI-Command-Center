@@ -161,16 +161,24 @@ The journal is append-only, so nothing was edited or deleted. Two correction eve
 - **Music Central Intelligence:** kept in Obsidian; the Command Center may read the vaults (read-only). Location found without opening any note: `~/Projects/Music-Central-Intel`, a git checkout on branch `ccr-5504c5a0-y443uk`, last commit `217baaf` (2026-12-06), 4 uncommitted local changes left untouched. Obsidian also knows 4 other vaults (`~/Desktop/Vault`, `~/Documents/GitHub`, `~/Documents/GitHub/Auto-Mixing-Co-Pilot`, `~/Projects/Music-Transcriber`). No integration is built yet; that is Phase 2.
 - **Design:** wants a video-game look, "a virtual 2D office with AI bots moving around", to refine later. Done as a first version (above).
 
+## Merged (2026-12-11)
+
+The Founder approved merging PRs 1, 2 and 3 into `main`, in order. They were merged with regular merge commits:
+- PR 1: `d9ea201`
+- PR 2: `0b18197`
+- PR 3: `ef03791`
+
+That accepts ADR 0001, 0002 and 0003 as the current design. `npm test` on `main` gave 91 passed, 0 failed. The demo now runs from `main` with the existing local data folder.
+
 ## Approval requests for the Founder
 
 1. **Try the virtual office and "Give a job"** (`npm run dev`, then http://localhost:5173) and say what to change. It is a first version.
-2. **Review and merge** the pull request for `phase-0-1-foundation`. I will not merge it myself.
-3. **Accept ADR 0001** (TypeScript + npm workspaces, local SQLite journal, Postgres and cloud deferred, virtual office as default view).
-4. **Phase 2 slice:** review and merge PR 2 (`phase-2-music-central-read`) after PR 1. Answered: all five vaults, read-only.
+2. ~~Review and merge PR 1~~ Done (merged 2026-12-11).
+3. ~~Accept ADR 0001~~ Accepted with the merge.
+4. **Phase 2 slice:** PR 2 merged; ADR 0002 accepted. Answered: all five vaults, read-only.
    - **Auto-Mixing Co-Pilot is stopped:** the note `docs/rnd/M1-RnD-Report.md` has number runs that look like card numbers. Please check it in Obsidian. If it is harmless, say so and I will add a narrow, documented exception for that note.
    - **Old copy:** your Music Central copy is 24 commits behind `main`. Updating it is your call; I will not pull or check out.
-   - **Accept ADR 0002** (knowledge sources).
-5. **Phase 2 core:** review PR 3 (`phase-2-core`) after PR 2, and accept ADR 0003. Try Settings, Workplace and Usage in the demo.
+5. **Phase 2 core:** PR 3 merged; ADR 0003 accepted. Try Settings, Workplace and Usage in the demo.
    - The demo has 154 simulated approval requests waiting from before the cap existed. They are harmless. New ones stop at 5. You can clear them with "Reject all simulated requests" in the Inbox (your click), or leave them.
 6. **GitHub, read-only:** review the pull request for `phase-2-github-read` and accept ADR 0004. Then open GitHub in the demo and connect the repositories you want to see in Projects.
 7. **Phase 3 direction (later, no action now):** with a personal Gemini Pro plan, my proposal for a first live pilot is Google, after re-checking its terms.

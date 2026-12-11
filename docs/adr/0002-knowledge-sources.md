@@ -1,6 +1,6 @@
 # ADR 0002: Knowledge sources (read-only Obsidian vaults)
 
-**Status:** Proposed · **Date:** 2026-12-11 · **Decided by:** the Founder approved reading all five vaults, read-only (2026-12-11)
+**Status:** Accepted (Founder, 2026-12-11, by merging PRs 1–3) · **Date:** 2026-12-11 · **Decided by:** the Founder approved reading all five vaults, read-only (2026-12-11)
 
 ## Context
 

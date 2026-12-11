@@ -1,6 +1,6 @@
 # ADR 0001 — Phase 0/1 architecture
 
-- **Status:** Accepted for Phase 0–1 (local, simulation only). Revisit at the Phase 2 and Phase 3 gates.
+- **Status:** Accepted (Founder, 2026-12-11, by merging PRs 1–3) for Phase 0–1 (local, simulation only). Revisit at the Phase 2 and Phase 3 gates.
 - **Date:** 2026-12-10
 - **Decider:** Founder (final authority). Proposed by Claude (Chief Developer) after a Council review.
 - **Scope:** Local development on the Founder's Mac. No paid services, no deployments, no AI provider accounts, no live or background AI sessions.
