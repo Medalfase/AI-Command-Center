@@ -906,3 +906,4 @@ select { height: 38px; padding: 0 10px; border-radius: 10px; background: var(--s
   .wp-ch .health { display: none; }
   .wp-msgs { max-height: 60vh; }
 }
+.usage-table tbody th { font: 600 13.5px var(--font); text-transform: none; letter-spacing: normal; color: var(--text); }

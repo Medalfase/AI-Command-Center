@@ -1,5 +1,5 @@
 {
-  "ranAt": "2026-12-11T04:45:52.847Z",
+  "ranAt": "2026-12-11T04:50:51.403Z",
   "journal": "throwaway (temp folder, deleted after the run)",
   "commandActor": "automated-check",
   "reducedMotion": {
@@ -81,7 +81,7 @@
     {
       "name": "Office: the watchdog notices a stalled agent and it waits at the help desk",
       "ok": true,
-      "detail": "Gemini (Lumen), Stalled, Help desk (blocked or stalled): Latency budget write-up. Show details"
+      "detail": "Prism, Stalled, Help desk (blocked or stalled): MIDI mapping prototype. Show details"
     },
     {
       "name": "Office: the Founder's door opens the Inbox",
@@ -96,7 +96,7 @@
     {
       "name": "Office: give a bot a job with the keyboard (New task dialog, assignee preset)",
       "ok": true,
-      "detail": "T-A8913F → designer, planned"
+      "detail": "T-AA04CA → designer, planned"
     },
     {
       "name": "New task is journaled as the check harness (the Founder in real use), source live",
@@ -166,7 +166,7 @@
     {
       "name": "Board: move a card with the keyboard only",
       "ok": true,
-      "detail": "planned → backlog"
+      "detail": "in_progress → planned"
     },
     {
       "name": "Board: comment on a task with the keyboard; journaled as automated-check",
@@ -191,7 +191,7 @@
     {
       "name": "History: search the journal by keyboard",
       "ok": true,
-      "detail": "44 rows"
+      "detail": "53 rows"
     },
     {
       "name": "Settings: change an agent's permissions by keyboard; journaled as automated-check",
@@ -206,7 +206,7 @@
     {
       "name": "Settings: back up by keyboard; the file is in the data folder and the backup is journaled",
       "ok": true,
-      "detail": "backup-2026-12-11T04-47-07-871Z.json"
+      "detail": "backup-2026-12-11T04-52-06-834Z.json"
     },
     {
       "name": "Usage: $0 spent, hard $0 ceiling, every quota UNKNOWN, counts by type shown",
@@ -216,7 +216,7 @@
     {
       "name": "Workplace: open an agent's conversation by keyboard; every message is labeled SIMULATION",
       "ok": true,
-      "detail": "{\"title\":\"ChatGPT (Atlas)\",\"msgs\":114,\"sim\":114}"
+      "detail": "{\"title\":\"ChatGPT (Atlas)\",\"msgs\":125,\"sim\":125}"
     },
     {
       "name": "Focused controls show a visible focus ring",
