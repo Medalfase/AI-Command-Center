@@ -17,6 +17,13 @@ The Founder can:
 
 ![Virtual office](screenshots/office-desktop.png)
 
+**New (office polish, branch `phase-3-office-polish`, still simulation):** the office now looks and moves like a game.
+- **Rooms:** back walls in 3/4 view, windows that show the sky at the Mac's local time, a wall clock with the real time, bookcase, sofa and lamp in the Founder's office, whiteboard and table in planning, projector screen in review, a counter and beacon at the help desk, coffee bar, couch and arcade cabinet in the lounge.
+- **Bots:** they blink, their lights pulse, they kick up dust while walking and squash on arrival. A small icon over each head shows the activity from its journal presence (coding, researching, designing, planning, reviewing, waiting). Idle bots in the lounge hold a coffee.
+- **Names:** every name tag shows the real AI name, the nickname, and now the role (for example "Claude (Forge), Chief Developer"), always visible. Standing spots were re-spaced so tags do not overlap.
+- **Truthfulness is unchanged:** decoration never stands for agent state. Screens light up, steam rises, the help desk turns red, and stickies, cards and envelopes appear only from journal-derived state. Pause All still freezes everything, and nothing animates under reduced motion.
+- **VERIFIED:** 99 tests pass, typecheck passes, `npm run check:ui` passes (keyboard, Pause All freeze, reduced motion, axe-core 0 violations in dark and light). Look and feel checked by me in screenshots: desktop dark and light, and phone. **UNTESTED:** a real phone, and more than four agents in one room.
+
 Screenshots: `office-desktop`, `office-light-desktop`, `office-phone`, `give-a-job-desktop`, `give-a-job-phone`, `professional-mode-desktop`, `professional-mode-phone`, `kanban-desktop`, `kanban-phone`, `inbox-desktop`, `history-desktop` (all in `docs/screenshots/`).
 
 **New (Phase 2 slice): a read-only Knowledge screen** reads the five Obsidian vaults the Founder approved, without changing them. Music Central Intelligence has its own section: projects, decision queue and executive reports, each with file, branch and commit. Each other vault lists its notes. It warns honestly when a copy is not current. Screenshots `knowledge-desktop` and `knowledge-phone` use made-up vaults only.

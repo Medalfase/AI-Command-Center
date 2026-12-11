@@ -1,9 +1,9 @@
 {
-  "ranAt": "2026-12-11T13:47:11.437Z",
+  "ranAt": "2026-12-11T14:15:44.413Z",
   "journal": "throwaway (temp folder, deleted after the run)",
   "commandActor": "automated-check",
   "reducedMotion": {
-    "runningAnimationsNormal": 12,
+    "runningAnimationsNormal": 64,
     "runningAnimationsReduced": 0,
     "mediaQueryMatched": true
   },
@@ -71,7 +71,7 @@
     {
       "name": "Office: name tags show the real AI name first, nickname second",
       "ok": true,
-      "detail": "ChatGPT (Atlas) / Claude (Forge) / Gemini (Lumen) / Prism"
+      "detail": "ChatGPT (Atlas) Executive Director / Claude (Forge) Chief Developer / Gemini (Lumen) Research & Review / Prism UI Specialist"
     },
     {
       "name": "Office: open a bot's panel with the keyboard",
@@ -86,7 +86,7 @@
     {
       "name": "Office: the watchdog notices a stalled agent and it waits at the help desk",
       "ok": true,
-      "detail": "Claude (Forge), Stalled, Help desk (blocked or stalled): Hero section redesign. Show details"
+      "detail": "Claude (Forge), Chief Developer, Stalled, Help desk (blocked or stalled): Hero section redesign. Show details"
     },
     {
       "name": "Office: the Founder's door opens the Inbox",
@@ -101,7 +101,7 @@
     {
       "name": "Office: give a bot a job with the keyboard (New task dialog, assignee preset)",
       "ok": true,
-      "detail": "T-4AEE58 → designer, planned"
+      "detail": "T-1389EB → designer, planned"
     },
     {
       "name": "New task is journaled as the check harness (the Founder in real use), source live",
@@ -226,7 +226,7 @@
     {
       "name": "History: search the journal by keyboard",
       "ok": true,
-      "detail": "80 rows"
+      "detail": "84 rows"
     },
     {
       "name": "Settings: change an agent's permissions by keyboard; journaled as automated-check",
@@ -241,7 +241,7 @@
     {
       "name": "Settings: back up by keyboard; the file is in the data folder and the backup is journaled",
       "ok": true,
-      "detail": "backup-2026-12-11T13-49-04-060Z.json"
+      "detail": "backup-2026-12-11T14-17-33-163Z.json"
     },
     {
       "name": "Usage: $0 spent, hard $0 ceiling, every quota UNKNOWN, counts by type shown",
@@ -251,7 +251,7 @@
     {
       "name": "Workplace: open an agent's conversation by keyboard; every message is labeled SIMULATION",
       "ok": true,
-      "detail": "{\"title\":\"ChatGPT (Atlas)\",\"msgs\":110,\"sim\":110}"
+      "detail": "{\"title\":\"ChatGPT (Atlas)\",\"msgs\":83,\"sim\":83}"
     },
     {
       "name": "Focused controls show a visible focus ring",
