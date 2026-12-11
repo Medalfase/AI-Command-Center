@@ -33,7 +33,7 @@ writeFileSync(join(dataDir, 'sources.json'), JSON.stringify([
 ]));
 const server = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'packages/server/src/main.ts'], {
   cwd: ROOT, stdio: 'ignore',
-  env: { ...process.env, ACC_DB: join(dataDir, 'journal.db'), PORT: String(PORT), ACC_COMMAND_ACTOR: 'automated-check', ACC_TICK_MS: '250', ACC_KNOWLEDGE_CONFIG: join(dataDir, 'sources.json') },
+  env: { ...process.env, ACC_DB: join(dataDir, 'journal.db'), PORT: String(PORT), ACC_COMMAND_ACTOR: 'automated-check', ACC_TICK_MS: '250', ACC_STALL_MS: '3000', ACC_STALL_CHANCE: '0.02', ACC_STALL_FOR_MS: '6000', ACC_KNOWLEDGE_CONFIG: join(dataDir, 'sources.json') },
 });
 const stopServer = () => { server.kill(); rmSync(dataDir, { recursive: true, force: true }); for (const d of fixtureDirs) rmSync(d, { recursive: true, force: true }); };
 for (let i = 0; i < 50; i++) { try { await fetch(`${BASE}/api/state`); break; } catch { await sleep(200); } }
@@ -89,7 +89,7 @@ try {
   await go('mission');
   const skip = await tabTo('e => e.matches(".skip-link")', 2);
   check('Skip link is the first Tab stop', skip === 1);
-  for (const [hash, label] of [['board', 'Board'], ['inbox', 'Inbox'], ['history', 'History'], ['knowledge', 'Knowledge'], ['mission', 'Mission Control']]) {
+  for (const [hash, label] of [['board', 'Board'], ['inbox', 'Inbox'], ['workplace', 'Workplace'], ['history', 'History'], ['knowledge', 'Knowledge'], ['usage', 'Usage & Operations'], ['settings', 'Settings'], ['mission', 'Mission Control']]) {
     await go('mission', { settle: 1500 });
     const n = await tabTo(`e => e.matches('.sidebar a[href="#${hash}"]')`);
     if (n > 0) { await key('Enter', 'Enter', 13); await sleep(400); }
@@ -116,6 +116,15 @@ try {
   const nr = await tabTo(`e => e.classList.contains('room-sign')`);
   if (nr > 0) { await key('Enter', 'Enter', 13); await sleep(300); }
   check('Office: rooms are reachable by keyboard', nr > 0 && (await evaluate(`!!document.querySelector('.room-sign[aria-pressed="true"]')`)));
+  // Stall detection: the check server makes a simulated agent go quiet now and then; the watchdog
+  // must notice and the office must show that bot stalled at the help desk.
+  let stalledBot = null;
+  for (let i = 0; i < 120 && !stalledBot; i++) {
+    stalledBot = await evaluate(`(() => { const b = document.querySelector('.office-bot[data-activity="stalled"]'); return b ? { zone: b.dataset.zone, label: b.querySelector('.bot-hit').getAttribute('aria-label') } : null })()`);
+    if (!stalledBot) await sleep(500);
+  }
+  const healthEv = (await api('/api/events?q=agent.health&limit=20')).events.filter((e) => e.type === 'agent.health');
+  check('Office: the watchdog notices a stalled agent and it waits at the help desk', !!stalledBot && stalledBot.zone === 'blocked' && /Stalled/.test(stalledBot.label) && healthEv.some((e) => e.payload.status === 'stalled' && e.actor === 'system'), stalledBot?.label ?? 'none seen in 60 s');
   const nd = await tabTo(`e => e.classList.contains('founder-door')`);
   if (nd > 0) { await key('Enter', 'Enter', 13); await sleep(400); }
   check("Office: the Founder's door opens the Inbox", nd > 0 && (await evaluate('location.hash')) === '#inbox');
@@ -228,13 +237,34 @@ try {
     const dialog = await evaluate(`!!document.querySelector('[role=dialog]') && document.querySelector('[role=dialog]').contains(document.activeElement)`);
     check('Board: Enter opens the task with focus inside the dialog', dialog);
     const target = TARGET[movable.status];
-    const m = await tabTo(`e => e.classList.contains('move-btn') && e.textContent.trim() === '${target}'`, 20);
+    const m = await tabTo(`e => e.classList.contains('move-btn') && e.textContent.trim() === '${target}'`, 40);
     if (m > 0) { await key('Enter', 'Enter', 13); await sleep(800); }
     const after = (await api('/api/state')).state.tasks[movable.id].status;
     check('Board: move a card with the keyboard only', m > 0 && after !== movable.status, `${movable.status} → ${after}`);
+    const ct = await tabTo(`e => e.tagName === 'TEXTAREA' && e.getAttribute('aria-label') === 'Comment'`, 60);
+    for (const ch of 'ok') await key(ch, `Key${ch.toUpperCase()}`, ch.toUpperCase().charCodeAt(0));
+    const cb = await tabTo(`e => e.classList.contains('comment-btn')`, 3);
+    if (cb > 0) { await key('Enter', 'Enter', 13); await sleep(800); }
+    const cm = (await api('/api/state')).state.tasks[movable.id].comments ?? [];
+    check('Board: comment on a task with the keyboard; journaled as automated-check', ct > 0 && cm.length === 1 && cm[0].text === 'ok' && cm[0].by === 'automated-check', `${cm.length} comments`);
     await key('Escape', 'Escape', 27); await sleep(300);
     const back = await evaluate(`!document.querySelector('[role=dialog]') && document.activeElement?.classList.contains('card-hit')`);
     check('Board: Escape closes the dialog and returns focus to the card', back);
+  }
+
+  // Dependencies: a task that waits on an unfinished one says so on the Board and cannot start.
+  {
+    const s0 = (await api('/api/state')).state;
+    const p0 = s0.projectOrder[0];
+    for (const title of ['Dep check first', 'Dep check second']) await api('/api/commands', { type: 'create_task', projectId: p0, title, kind: 'research', priority: 'low' });
+    const s1 = (await api('/api/state')).state;
+    const [d1, d2] = ['Dep check first', 'Dep check second'].map((t) => Object.values(s1.tasks).find((x) => x.title === t));
+    await api('/api/commands', { type: 'set_dependencies', taskId: d2.id, dependsOn: [d1.id] });
+    await api('/api/commands', { type: 'move_task', taskId: d2.id, to: 'planned' });
+    const start = await api('/api/commands', { type: 'move_task', taskId: d2.id, to: 'in_progress' });
+    await go('board', { settle: 1500 });
+    const shown = await evaluate(`[...document.querySelectorAll('.card')].find(c => c.textContent.includes('Dep check second'))?.querySelector('.waiting-reason')?.textContent ?? ''`);
+    check('Board: a task waiting on another shows why and cannot start', start.ok === false && /Waiting on/.test(start.error) && /Dep check first/.test(shown), shown);
   }
 
   // Inbox: approve with the keyboard. Wait for the fresh simulation to request an approval,
@@ -251,6 +281,26 @@ try {
     const pendingAfter = Object.values((await api('/api/state')).state.approvals).filter((a) => a.status === 'pending').length;
     check('Inbox: approve with the keyboard', n > 0 && pendingAfter < pendingBefore, `${pendingBefore} → ${pendingAfter} pending`);
   }
+  // Backpressure: wait for the simulation to fill the inbox to the cap; it must stop there, and the office says why.
+  await api('/api/commands', { type: 'resume_all' });
+  const cap = (await api('/api/state')).engine.approvalCap;
+  let open = 0;
+  for (let i = 0; i < 160; i++) { open = Object.values((await api('/api/state')).state.approvals).filter((a) => a.status === 'pending').length; if (open >= cap) break; await sleep(500); }
+  await sleep(4000);
+  open = Object.values((await api('/api/state')).state.approvals).filter((a) => a.status === 'pending').length;
+  await go('mission', { settle: 2000 });
+  const banner = await evaluate(`document.querySelector('.founder-wait-banner')?.textContent ?? ''`);
+  check('Backpressure: open requests stop at the cap and the office says the team is waiting', open === cap && /waiting for you/.test(banner), `${open} open, cap ${cap}`);
+  // Inbox grouped by project and type; reject all simulated requests with two keyboard presses.
+  await api('/api/commands', { type: 'pause_all', reason: 'UI keyboard check' });
+  await go('inbox', { settle: 1500 });
+  const heads = await evaluate(`document.querySelectorAll('.inbox-group-head').length`);
+  const br = await tabTo(`e => e.classList.contains('bulk-reject-btn')`, 30);
+  if (br > 0) { await key('Enter', 'Enter', 13); await sleep(400); await key('Enter', 'Enter', 13); await sleep(1200); }
+  const after = (await api('/api/state')).state;
+  const leftSim = Object.values(after.approvals).filter((a) => a.status === 'pending' && a.source === 'simulated').length;
+  const rej = (await api('/api/events?q=Rejected%20in%20bulk&limit=50')).events.filter((e) => e.type === 'approval.resolved');
+  check('Inbox: grouped by project and type; "Reject all simulated requests" by keyboard, journaled as automated-check', heads > 0 && br > 0 && leftSim === 0 && rej.length > 0 && rej.every((e) => e.actor === 'automated-check' && e.payload.decision === 'rejected'), `${heads} groups, ${rej.length} rejected`);
   await api('/api/commands', { type: 'resume_all' });
 
   // History: search with the keyboard.
@@ -260,6 +310,40 @@ try {
   await sleep(900);
   const rows = await evaluate(`[...document.querySelectorAll('.journal-row')].length`);
   check('History: search the journal by keyboard', s > 0 && rows > 0 && (await evaluate(`document.activeElement.value`)) === 'approval', `${rows} rows`);
+
+  // Settings: take code work away from Prism with the keyboard only, then save.
+  await go('settings', { settle: 1500 });
+  const pc = await tabTo(`e => e.type === 'checkbox' && e.closest('.perm-card')?.querySelector('h3')?.textContent.includes('Prism') && e.parentElement.textContent.trim().startsWith('code')`, 120);
+  if (pc > 0) await key(' ', 'Space', 32);
+  const ps = await tabTo(`e => e.classList.contains('perm-save') && e.closest('.perm-card')?.querySelector('h3')?.textContent.includes('Prism')`, 40);
+  if (ps > 0) { await key('Enter', 'Enter', 13); await sleep(900); }
+  const permState = (await api('/api/state')).state;
+  const scopeEv = (await api('/api/events?q=agent.scope_set&limit=10')).events.filter((e) => e.type === 'agent.scope_set');
+  check('Settings: change an agent\'s permissions by keyboard; journaled as automated-check', pc > 0 && ps > 0 && permState.scopes?.designer && !permState.scopes.designer.kinds.includes('code') && scopeEv[0]?.actor === 'automated-check', JSON.stringify(permState.scopes?.designer ?? null));
+  await api('/api/commands', { type: 'create_task', projectId: permState.projectOrder[0], title: 'Permission check task', kind: 'code', priority: 'low' });
+  const codeTask = Object.values((await api('/api/state')).state.tasks).find((t) => t.title === 'Permission check task');
+  const refused = await api('/api/commands', { type: 'assign_task', taskId: codeTask?.id ?? 'none', assignee: 'designer' });
+  check('Settings: the server then refuses that work with a reason', refused.ok === false && /not allowed code work/.test(refused.error), refused.error);
+
+  // Backups: "Back up now" by keyboard writes a file and journals it.
+  await go('settings', { settle: 1500 });
+  const bk = await tabTo(`e => e.classList.contains('backup-btn')`, 200);
+  if (bk > 0) { await key('Enter', 'Enter', 13); await sleep(1200); }
+  const backups = await api('/api/backups');
+  const bev = (await api('/api/events?q=backup.created&limit=5')).events.filter((e) => e.type === 'backup.created');
+  check('Settings: back up by keyboard; the file is in the data folder and the backup is journaled', bk > 0 && backups.backups.length === 1 && bev[0]?.actor === 'automated-check', backups.backups[0]?.file ?? 'none');
+
+  // Usage & Operations: $0 spent, a $0 ceiling, UNKNOWN quota for every agent, counts from the journal.
+  await go('usage', { settle: 2500 });
+  const u = await evaluate(`JSON.stringify({ spent: document.querySelector('.t-money .tile-v')?.textContent, ceiling: document.querySelector('.t-lock .tile-v')?.textContent, unknown: [...document.querySelectorAll('.usage-table .unknown')].filter(e => e.textContent === 'UNKNOWN').length, rows: document.querySelectorAll('.usage-table tbody tr').length, types: document.querySelectorAll('.type-counts li').length })`).then(JSON.parse);
+  check('Usage: $0 spent, hard $0 ceiling, every quota UNKNOWN, counts by type shown', u.spent === '$0.00' && /^\$0\.00/.test(u.ceiling) && u.unknown === u.rows && u.rows === 4 && u.types > 3, JSON.stringify(u));
+
+  // Workplace: pick an agent's conversation with the keyboard; every message is marked SIMULATION.
+  await go('workplace', { settle: 2000 });
+  const wc = await tabTo(`e => e.classList.contains('wp-ch') && e.textContent.includes('Atlas')`, 40);
+  if (wc > 0) { await key('Enter', 'Enter', 13); await sleep(600); }
+  const wp = await evaluate(`JSON.stringify({ title: document.querySelector('.wp-title')?.textContent, msgs: document.querySelectorAll('.wp-msg').length, sim: document.querySelectorAll('.wp-msg .tag-sim').length })`).then(JSON.parse);
+  check('Workplace: open an agent\'s conversation by keyboard; every message is labeled SIMULATION', wc > 0 && /Atlas/.test(wp.title) && wp.msgs > 0 && wp.sim === wp.msgs, JSON.stringify(wp));
 
   // Visible focus indicator on a focused control.
   await go('mission', { settle: 1500 });
@@ -271,7 +355,7 @@ try {
   // Contrast is judged on settled UI: cards that arrive live fade in over 0.35 s, and axe
   // would otherwise measure them half-transparent. Reduced motion makes entry instant.
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
-  const views = ['mission', 'mission:professional', 'board', 'inbox', 'history', 'knowledge'];
+  const views = ['mission', 'mission:professional', 'board', 'inbox', 'workplace', 'history', 'knowledge', 'usage', 'settings'];
   for (const theme of ['dark', 'light']) {
     for (const v of views) {
       const [hash, mode = 'lively'] = v.split(':');

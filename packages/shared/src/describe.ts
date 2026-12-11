@@ -27,18 +27,27 @@ export function describeEvent(state: State, e: JournalEvent): string {
   switch (e.type) {
     case 'agent.registered': return `${agentFullName(e.payload.agent)} registered as ${e.payload.agent.roleLabel}`;
     case 'agent.enabled': return `${actorName(state, 'agent:' + e.payload.agentId)} ${e.payload.enabled ? 'enabled' : 'disabled'} by ${who}`;
+    case 'agent.scope_set': {
+      const sc = e.payload.scope;
+      return `${who} set permissions for ${actorName(state, 'agent:' + e.payload.agentId)}: ${sc.kinds.join(', ') || 'no'} work · ${sc.projects === 'all' ? 'all projects' : `${sc.projects.length} project${sc.projects.length === 1 ? '' : 's'}`} · ${sc.sources.length} vault${sc.sources.length === 1 ? '' : 's'}${e.payload.approvalId ? ` (approval ${e.payload.approvalId})` : ''}`;
+    }
     case 'agent.activity': return `${actorName(state, 'agent:' + e.payload.agentId)} is ${e.payload.activity}${e.payload.taskId ? ` · ${task(e.payload.taskId)}` : ''}`;
     case 'project.created': return `Project “${e.payload.project.name}” created`;
     case 'task.created': return `${who} created “${e.payload.task.title}”`;
     case 'task.assigned': return `${who} assigned “${task(e.payload.taskId)}”${e.payload.assignee ? ` to ${actorName(state, 'agent:' + e.payload.assignee)}` : ''}${e.payload.reviewer ? ` · reviewer ${actorName(state, 'agent:' + e.payload.reviewer)}` : ''}`;
     case 'task.moved': return `${who} moved “${task(e.payload.taskId)}” → ${STATUS_LABEL[e.payload.to]}${e.payload.reason ? ` (${e.payload.reason})` : ''}`;
     case 'task.progress': return `“${task(e.payload.taskId)}” progress ${e.payload.progress}%`;
+    case 'task.commented': return `${who} commented on “${task(e.payload.taskId)}”: ${e.payload.comment.text.slice(0, 120)}`;
+    case 'task.dependencies_set': return `${who} set “${task(e.payload.taskId)}” to wait on ${e.payload.dependsOn.length ? e.payload.dependsOn.map((d) => `“${task(d)}”`).join(', ') : 'nothing'}`;
+    case 'task.updated': return `${who} changed “${task(e.payload.taskId)}”:${e.payload.priority ? ` priority ${e.payload.priority}` : ''}${e.payload.due !== undefined ? ` deadline ${e.payload.due ?? 'cleared'}` : ''}`;
     case 'evidence.added': return `${who} attached ${e.payload.evidence.label} evidence to “${task(e.payload.taskId)}”`;
     case 'artifact.handoff': return `${who} handed ${e.payload.artifact} to ${actorName(state, 'agent:' + e.payload.to)}`;
     case 'approval.requested': return `${who} requested approval: ${e.payload.approval.title}`;
     case 'approval.resolved': return `${who} ${e.payload.decision} “${state.approvals[e.payload.approvalId]?.title ?? e.payload.approvalId}”`;
     case 'message.sent': return `${who}: ${e.payload.message.text}`;
     case 'usage.recorded': return `${actorName(state, 'agent:' + e.payload.agentId)} used ${e.payload.requests} request · $${e.payload.costUsd.toFixed(2)}`;
+    case 'agent.health': return e.payload.status === 'stalled' ? `Watchdog: ${actorName(state, 'agent:' + e.payload.agentId)} stalled. ${e.payload.reason}` : `Watchdog: ${actorName(state, 'agent:' + e.payload.agentId)} is responding again`;
+    case 'backup.created': return `${who} backed up ${e.payload.events} events to ${e.payload.file}`;
     case 'system.paused': return `${who} paused all agents`;
     case 'system.resumed': return `${who} resumed agents`;
     case 'knowledge.access': return `${who} ${e.payload.access === 'read' ? 'connected' : e.payload.access === 'preview' ? 'set to preview only' : 'revoked access to'} the vault “${e.payload.sourceName}” (read-only)`;

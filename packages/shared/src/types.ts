@@ -39,6 +39,13 @@ export type AgentActivity =
   | 'waiting'
   | 'blocked';
 
+/**
+ * Honest health of an agent, derived from the journal (see healthOf):
+ * ACTIVE working now · WAITING no work or waiting on someone · STALLED has work but no sign of life ·
+ * PAUSED Pause All is on · DISCONNECTED disabled · UNKNOWN nothing observed (or no adapter to ask).
+ */
+export type AgentHealth = 'ACTIVE' | 'WAITING' | 'STALLED' | 'PAUSED' | 'DISCONNECTED' | 'UNKNOWN';
+
 /** Quota is only a number when a provider officially reports it. */
 export type Quota = { kind: 'reported'; value: number; unit: string } | { kind: 'unknown' };
 
@@ -59,6 +66,18 @@ export interface Agent {
   /** Estimated cost per request in USD; simulated agents are always 0. */
   costPerRequestUsd: number;
   limitations: string[];
+}
+
+/**
+ * What the Founder allows an agent to do. Capabilities say what an agent can do;
+ * the scope says what it may do. Kinds are always a subset of its capabilities.
+ */
+export interface AgentScope {
+  kinds: WorkKind[];
+  /** 'all' or a list of project ids. */
+  projects: 'all' | string[];
+  /** Knowledge source ids (vaults) it may read. Empty by default. */
+  sources: string[];
 }
 
 export interface Project {
@@ -100,10 +119,17 @@ export interface Task {
   progress: number;
   blockedReason?: string;
   evidence: Evidence[];
+  comments?: Comment[];
+  /** Tasks that must be Completed before this one can start. */
+  dependsOn?: string[];
+  /** Deadline as a calendar date, YYYY-MM-DD. */
+  due?: string;
   createdAt: string;
   updatedAt: string;
   source: Source;
 }
+
+export interface Comment { id: string; by: Actor; text: string; ts: string; source: Source }
 
 export type ApprovalKind =
   | 'task_completion'
@@ -111,7 +137,18 @@ export type ApprovalKind =
   | 'permission'
   | 'deployment'
   | 'background_session'
-  | 'new_project';
+  | 'new_project'
+  | 'destructive';
+
+/** Actions that never happen directly: they always go through a typed approval the Founder resolves. */
+export const RISKY_KINDS: { kind: ApprovalKind; label: string }[] = [
+  { kind: 'spending', label: 'Spending money' },
+  { kind: 'deployment', label: 'Deploying' },
+  { kind: 'destructive', label: 'Deleting or overwriting' },
+  { kind: 'new_project', label: 'Starting a new project' },
+  { kind: 'background_session', label: 'Starting a live or background session' },
+  { kind: 'permission', label: 'Widening an agent’s permissions' },
+];
 
 export interface Approval {
   id: string;
@@ -121,6 +158,8 @@ export interface Approval {
   taskId?: string;
   projectId?: string;
   amountUsd?: number;
+  /** For 'permission' approvals: the scope the agent asks for. Applied only if the Founder approves. */
+  scopeChange?: { agentId: string; scope: AgentScope };
   requestedBy: Actor;
   requestedAt: string;
   status: 'pending' | 'approved' | 'rejected';
@@ -153,18 +192,28 @@ export interface Usage {
 interface EventPayloads {
   'agent.registered': { agent: Agent };
   'agent.enabled': { agentId: string; enabled: boolean };
+  /** The Founder sets what an agent may do (directly, or by approving a permission request). */
+  'agent.scope_set': { agentId: string; scope: AgentScope; approvalId?: string };
   'agent.activity': { agentId: string; activity: AgentActivity; taskId?: string };
   'project.created': { project: Project };
   'task.created': { task: Omit<Task, 'evidence' | 'progress' | 'status'> & { status?: TaskStatus } };
   'task.assigned': { taskId: string; assignee?: string; reviewer?: string };
   'task.moved': { taskId: string; from: TaskStatus; to: TaskStatus; reason?: string };
   'task.progress': { taskId: string; progress: number };
+  'task.commented': { taskId: string; comment: Comment };
+  'task.dependencies_set': { taskId: string; dependsOn: string[] };
+  /** Priority and deadline changes. due: null clears the deadline. */
+  'task.updated': { taskId: string; priority?: Priority; due?: string | null };
   'evidence.added': { taskId: string; evidence: Evidence };
   'artifact.handoff': { taskId: string; from: string; to: string; artifact: string };
   'approval.requested': { approval: Omit<Approval, 'status' | 'resolvedAt' | 'note'> };
   'approval.resolved': { approvalId: string; decision: 'approved' | 'rejected'; note?: string };
   'message.sent': { message: Message };
-  'usage.recorded': { agentId: string; requests: number; durationMs: number; tokens: number | null; costUsd: number };
+  'usage.recorded': { agentId: string; requests: number; durationMs: number; tokens: number | null; costUsd: number; projectId?: string };
+  /** The watchdog saw an agent with work stop showing signs of life, or come back. */
+  'agent.health': { agentId: string; status: 'stalled' | 'recovered'; reason: string };
+  /** The Founder backed up the journal and settings to a local file. */
+  'backup.created': { file: string; events: number; sha256: string };
   'system.paused': { reason?: string };
   'system.resumed': Record<string, never>;
   /** Append-only correction: re-attributes earlier events without editing them. */
@@ -204,8 +253,17 @@ export interface State {
   approvalOrder: string[];
   messages: Message[];
   usage: Record<string, Usage>;
+  /** The same usage, by project (only events that name a project). */
+  usageByProject: Record<string, Usage>;
+  /** Founder-set permissions by agent id. Missing = the default scope (see scopeOf). */
+  scopes: Record<string, AgentScope>;
   paused: boolean;
   pausedAt?: string;
+  resumedAt?: string;
+  /** Time of each agent's latest journaled action. */
+  lastSeen: Record<string, string>;
+  /** Agents the watchdog found stalled, with when and why. */
+  stalled: Record<string, { since: string; reason: string }>;
   /** Initial ceiling is $0; only approved spending approvals raise it. */
   baseSpendCeilingUsd: number;
   spentUsd: number;

@@ -3,12 +3,12 @@
 // function of journal events; speech bubbles come only from message.sent events.
 // While Pause All is on, every bot freezes where it is (mid-walk included).
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { agentFullName, describeEvent, effectiveActor, officePlacements, STATUS_LABEL, ZONE_LABEL } from '@acc/shared';
+import { agentFullName, describeEvent, effectiveActor, healthOf, HEALTH_HELP, officePlacements, STATUS_LABEL, ZONE_LABEL } from '@acc/shared';
 import type { JournalEvent, OfficePlacement, OfficeZone, State } from '@acc/shared';
 import { Sprite, EYE_COLOR } from './Sprite.tsx';
 import { ACTIVITY_LABEL, AgentName, SourceTag, timeAgo } from './ui.tsx';
 import { IconPause, IconPlay } from './icons.tsx';
-import type { Command, CommandResult } from './api.ts';
+import { serverInfo, type Command, type CommandResult } from './api.ts';
 import type { View } from './App.tsx';
 import type { NewTaskPreset } from './NewTask.tsx';
 
@@ -95,7 +95,7 @@ interface Props {
 type Selection = { kind: 'agent'; id: string } | { kind: 'room'; id: OfficeZone } | null;
 
 export function Office({ state, recent, go, command, toast, openTask, newTask }: Props) {
-  const live = useMemo(() => officePlacements(state), [state]);
+  const live = useMemo(() => officePlacements(state, { approvalCap: serverInfo.approvalCap }), [state]);
   // Pause All freezes the scene exactly as it was when the pause landed.
   const frozen = useRef<Record<string, OfficePlacement> | null>(null);
   if (state.paused && !frozen.current) frozen.current = live;
@@ -169,6 +169,12 @@ export function Office({ state, recent, go, command, toast, openTask, newTask }:
           </button>
         </div>
       </header>
+      {!state.paused && pending.length >= serverInfo.approvalCap && serverInfo.approvalCap > 0 && (
+        <p className="founder-wait-banner" role="status">
+          <span aria-hidden>⌛</span> The team is waiting for you: {pending.length} approval requests are open (the limit is {serverInfo.approvalCap}). No new work starts until you decide some.
+          <button className="link" onClick={() => go('inbox')}>Open the Inbox</button>
+        </p>
+      )}
 
       <div className="office-body">
         <div className="office-wrap" ref={wrap}>
@@ -223,7 +229,7 @@ function OfficeBot({ state, id, index, n, placement, bubble, selected, onSelect 
   const el = useRef<HTMLDivElement>(null);
   const cur = useRef<Pt | null>(null);
   const anim = useRef<Animation | null>(null);
-  const activity = !a.enabled ? 'offline' : state.paused ? 'paused' : p?.activity ?? 'idle';
+  const activity = !a.enabled ? 'offline' : state.paused ? 'paused' : state.stalled?.[id] ? 'stalled' : p?.activity ?? 'idle';
 
   useLayoutEffect(() => {
     const node = el.current;
@@ -259,7 +265,7 @@ function OfficeBot({ state, id, index, n, placement, bubble, selected, onSelect 
     if (state.paused) anim.current.pause(); else anim.current.play();
   }, [state.paused]);
 
-  const label = `${agentFullName(a)}, ${ACTIVITY_LABEL[activity] ?? 'Offline'}, ${ZONE_LABEL[placement.zone]}${task ? `: ${task.title}` : ''}. Show details`;
+  const label = `${agentFullName(a)}, ${placement.waitingForFounder ? 'Waiting for the Founder' : ACTIVITY_LABEL[activity] ?? 'Offline'}, ${ZONE_LABEL[placement.zone]}${task ? `: ${task.title}` : ''}. Show details`;
   return (
     <div ref={el} className={`office-bot ${selected ? 'selected' : ''} ${bubble && !state.paused ? 'has-bubble' : ''}`} data-zone={placement.zone} data-activity={activity} data-bot={id}
       style={{ ['--c' as string]: a.color }}>
@@ -267,6 +273,8 @@ function OfficeBot({ state, id, index, n, placement, bubble, selected, onSelect 
       {bubble && !state.paused && <span className="bubble" key={bubble} aria-hidden>{bubble.length > 70 ? bubble.slice(0, 68) + '…' : bubble}</span>}
       {state.paused && a.enabled && <span className="bot-status paused" aria-hidden>❚❚</span>}
       {!state.paused && activity === 'blocked' && <span className="bot-status blocked" aria-hidden>!</span>}
+      {!state.paused && activity === 'stalled' && <span className="bot-status stalled" aria-hidden>z z</span>}
+      {!state.paused && placement.waitingForFounder && <span className="bot-status founder-wait" aria-hidden>⌛</span>}
       <button className="bot-hit" aria-label={label} aria-pressed={selected} onClick={onSelect}>
         <span className="sprite-wrap"><Sprite color={a.color} variant={index} eyes={EYE_COLOR[activity] ?? EYE_COLOR.idle} size={64} /></span>
         <span className="nametag"><span className="nametag-dot" />{a.realName ?? a.name}{a.realName && <> <span className="nick">({a.name})</span></>}</span>
@@ -284,7 +292,7 @@ function AgentCard({ state, recent, id, placement, openTask, onClose, giveJob }:
   const a = state.agents[id];
   const p = state.presence[id];
   const task = placement.taskId ? state.tasks[placement.taskId] : undefined;
-  const activity = !a.enabled ? 'offline' : state.paused ? 'paused' : p?.activity ?? 'idle';
+  const activity = !a.enabled ? 'offline' : state.paused ? 'paused' : state.stalled?.[id] ? 'stalled' : p?.activity ?? 'idle';
   const mine = recent.filter((e) => effectiveActor(state, e) === `agent:${id}` && e.type !== 'usage.recorded' && e.type !== 'agent.activity').slice(-5).reverse();
   return (
     <div className="side-card">
@@ -302,6 +310,7 @@ function AgentCard({ state, recent, id, placement, openTask, onClose, giveJob }:
         <dt>Why</dt><dd>{placement.reason}{state.paused ? ' (frozen: Pause All is on)' : ''}</dd>
         <dt>Assignment</dt>
         <dd>{task ? <button className="link" onClick={() => openTask(task.id)}>{task.title}</button> : <span className="muted">None</span>}{task && <span className="muted small"> · {STATUS_LABEL[task.status]}</span>}</dd>
+        <dt>Health</dt><dd><span className={`health h-${healthOf(state, id).toLowerCase()}`}>{healthOf(state, id)}</span> <span className="muted small">{HEALTH_HELP[healthOf(state, id)]}</span></dd>
         <dt>Quota</dt><dd>{a.quota.kind === 'unknown' ? <span className="unknown">UNKNOWN</span> : `${a.quota.value} ${a.quota.unit}`}</dd>
       </dl>
       {a.enabled && <button className="btn btn-primary give-job" onClick={giveJob}>Give {a.realName ?? a.name} a job</button>}
@@ -323,7 +332,7 @@ function RoomCard({ state, zone, placements, openTask, go, onClose, select }: {
   const list = (statusFor[zone] ?? []).flatMap((s) => state.taskOrder.map((id) => state.tasks[id]).filter((t) => t.status === s));
   const blurb: Partial<Record<OfficeZone, string>> = {
     meeting: 'Where work is planned and handed out.', review: 'Finished work is brought here and checked by a reviewer.',
-    blocked: 'Agents come here when a task is blocked.', lounge: 'Agents with no assigned work wait here.', desk: 'Each agent works at its own desk. New agents get a new desk.',
+    blocked: 'Agents come here when a task is blocked, or when the watchdog finds them stalled (work in progress but no sign of life).', lounge: 'Agents with no assigned work wait here.', desk: 'Each agent works at its own desk. New agents get a new desk.',
   };
   return (
     <div className="side-card">
@@ -347,12 +356,12 @@ function Roster({ state, placements, select }: { state: State; placements: Recor
         {state.agentOrder.map((id) => {
           const a = state.agents[id];
           const pl = placements[id];
-          const act = !a.enabled ? 'offline' : state.paused ? 'paused' : state.presence[id]?.activity ?? 'idle';
+          const act = !a.enabled ? 'offline' : state.paused ? 'paused' : state.stalled?.[id] ? 'stalled' : state.presence[id]?.activity ?? 'idle';
           return (
             <li key={id}><button className="roster-row" onClick={() => select(id)} style={{ ['--c' as string]: a.color }}>
               <span className="nametag-dot" /><AgentName agent={a} />
               <span className="muted small grow">{ZONE_LABEL[pl.zone]}</span>
-              <span className="tag tag-kind">{ACTIVITY_LABEL[act] ?? 'Offline'}</span>
+              <span className={`health h-${healthOf(state, id).toLowerCase()}`} title={HEALTH_HELP[healthOf(state, id)]}>{healthOf(state, id)}</span>
             </button></li>
           );
         })}

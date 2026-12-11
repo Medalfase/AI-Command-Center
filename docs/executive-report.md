@@ -1,7 +1,7 @@
 # Executive report: AI Command Center
 
 **For:** Executive Director (ChatGPT) and the Founder · **From:** Claude, Chief Developer · **Date:** 2026-12-10 (updated)
-**Milestone:** M0 (Phase 0 audit) + M1 (Phase 1 vertical slice) + accessibility and provider-research follow-ups + virtual office (game-style Mission Control) + Phase 2 slice: read-only Knowledge screen · **Branches:** `phase-0-1-foundation` (PR 1), `phase-2-music-central-read` (PR 2, built on PR 1). Neither is merged.
+**Milestone:** M0 (Phase 0 audit) + M1 (Phase 1 vertical slice) + accessibility and provider-research follow-ups + virtual office (game-style Mission Control) + Phase 2 slice: read-only Knowledge screen + Phase 2 core (permissions, task rules, backups, health, usage, workplace) · **Branches:** `phase-0-1-foundation` (PR 1), `phase-2-music-central-read` (PR 2, built on PR 1), `phase-2-core` (PR 3, built on PR 2). None is merged.
 
 ## Summary
 
@@ -20,6 +20,15 @@ The Founder can:
 Screenshots: `office-desktop`, `office-light-desktop`, `office-phone`, `give-a-job-desktop`, `give-a-job-phone`, `professional-mode-desktop`, `professional-mode-phone`, `kanban-desktop`, `kanban-phone`, `inbox-desktop`, `history-desktop` (all in `docs/screenshots/`).
 
 **New (Phase 2 slice): a read-only Knowledge screen** reads the five Obsidian vaults the Founder approved, without changing them. Music Central Intelligence has its own section: projects, decision queue and executive reports, each with file, branch and commit. Each other vault lists its notes. It warns honestly when a copy is not current. Screenshots `knowledge-desktop` and `knowledge-phone` use made-up vaults only.
+
+**New (Phase 2 core, PR 3):**
+- **Settings:** per-agent permissions, which actions always need you, and backups.
+- **Task rules:** evidence before completion, comments, dependencies, deadlines, and Board filters. Empty Board columns fold, so all seven fit at 1440 px.
+- **Watchdog:** it notices stalled agents, and the office shows them at the help desk.
+- **Usage & Operations:** $0 spent, a hard $0 ceiling, every quota UNKNOWN.
+- **Workplace:** a team chat built from journaled agent messages, all SIMULATION.
+- **Design notes:** [ADR 0003](adr/0003-permissions-health-backups.md).
+- **Screenshots:** `settings-*`, `usage-*`, `workplace-*`, `task-drawer-desktop`, `kanban-desktop` (from the demo's simulated data).
 
 Nothing is connected to any AI provider, nothing ran unattended outside this Mac, and **$0 was spent**.
 
@@ -50,20 +59,29 @@ Nothing is connected to any AI provider, nothing ran unattended outside this Mac
 | Office art | Original | All art is drawn in code by me (SVG pixel sprites and furniture). No asset packs, nothing third-party, no imitation of an existing game. |
 | UI: Mission Control, Kanban (drag and drop), Inbox, History, themes, professional mode, phone layout | Working | Checked by me in a browser, with screenshots in `docs/screenshots/`. Drag and drop and approve/reject were exercised by clicking. |
 | Reduced-motion support | Working | **VERIFIED** by `npm run check:ui`. With `prefers-reduced-motion: reduce` emulated in headless Chrome, running animations dropped to 0 (15 to 40 without it, depending on what the bots are doing). Under reduced motion bots jump to their spots instead of walking. |
-| Keyboard-only use | Working | **VERIFIED** by `npm run check:ui`, 23/23 checks: skip link first, every screen reachable, Pause All reachable, every office bot, room and the Founder's door reachable, name tags show real names first, Pause All freezes the office, give a bot a job from its panel, Assign refuses an unfit agent with a reason and accepts a fit one, open a card and move it without drag and drop, Escape returns focus to the card, approve in the Inbox, search History, visible focus ring. |
-| Automated accessibility (axe-core 4.14) | Working | **VERIFIED**: 0 violations of any severity on the virtual office, professional mode, Board, Inbox and History, in both dark and light themes (10 combinations). The office first had 2 issue types (button names not matching visible text, heading order), both fixed. It found 4 issue types (light-theme contrast, missing ARIA role, unfocusable scroll region, heading order), all fixed. Full results in `docs/evidence/ui-checks.json`. |
+| Keyboard-only use | Working | **VERIFIED** by `npm run check:ui`, 47/47 checks as of PR 3 (23 at PR 1): skip link first, every screen reachable, Pause All reachable, every office bot, room and the Founder's door reachable, name tags show real names first, Pause All freezes the office, give a bot a job from its panel, Assign refuses an unfit agent with a reason and accepts a fit one, open a card and move it without drag and drop, Escape returns focus to the card, approve in the Inbox, search History, visible focus ring. |
+| Automated accessibility (axe-core 4.14) | Working | **VERIFIED**: 0 violations of any severity on the virtual office, professional mode, Board, Inbox and History, and, since Phase 2, Knowledge, Workplace, Usage and Settings, in both dark and light themes (18 combinations as of PR 3). The office first had 2 issue types (button names not matching visible text, heading order), both fixed. It found 4 issue types (light-theme contrast, missing ARIA role, unfocusable scroll region, heading order), all fixed. Full results in `docs/evidence/ui-checks.json`. |
 | Phase 0 audit of Music Central Intelligence ([doc](music-central-intelligence-audit.md)) | Done | VERIFIED for what was read at commit c89da0c. The recommendations are PROPOSAL. Nothing was written to that repository. Added at the Founder's request. |
 | Test actions never recorded as the Founder | Working | **VERIFIED** by 4 new tests and by `npm run check:ui`. The UI check now builds the app and runs its own server on a throwaway journal in a temp folder. That server records every command as `automated-check`, never as the Founder. The last run wrote 7 `automated-check` events and 0 Founder events. History and the activity stream label these AUTOMATED CHECK. |
 | Knowledge screen: 5 vaults, read-only ([ADR 0002](adr/0002-knowledge-sources.md)) | Working | **VERIFIED** by 18 tests on made-up vaults and by `npm run check:ui`: each vault is its own panel, Music Central first; nothing outside the allowed files is read (no `.git`, `.obsidian`, `node_modules`, `var/`, symlinks, code, secret-named files); vault files and `.git` are byte-for-byte unchanged after a read; a nested vault is listed once; a note with a secret-like value stops its whole vault; Revoke and Connect work by keyboard, are journaled, and revoking deletes the local index; axe 0 violations, dark and light. |
 | Knowledge on the real vaults | Read | Counts only. Music Central Intelligence: 11 projects, 3 executive reports, no `founder/DECISION_QUEUE.md` in this copy (shown as missing). Vault (Desktop): 48 notes. GitHub folder: 0 notes of its own (only the nested Auto-Mixing vault, listed separately). Music Transcriber: 22 notes. **Auto-Mixing Co-Pilot: stopped**, because 1 note has number runs shaped like payment card numbers. Nothing from it is shown or indexed; it needs a Founder look. The index is cached only in the git-ignored `data/` folder. |
 | Freshness of the copies | Warned | Music Central: on branch `ccr-5504c5a0-y443uk` at 217baaf (2026-12-05 local), not `main`; `main` is 24 commits ahead as of the last fetch (2026-12-10); 4 uncommitted changes. Music Transcriber: also on a side branch, with warnings shown. I did not update any copy. |
+| Permissions (Settings) | Working | **VERIFIED** by 7 tests and `npm run check:ui`. Each agent's allowed work, projects and vaults are editable by keyboard and journaled as the Founder's action. Assign to, the simulation and the server enforce the same rule and refuse with a reason. A permission can never exceed what the agent is able to do. Agents cannot change permissions, create projects or spend; they can only request a typed approval. Approving a permission request applies exactly what it asked for. |
+| Evidence, dependencies, comments, deadlines | Working | **VERIFIED** by 6 tests and `npm run check:ui`. No task reaches Completed without an evidence record, plus your approval where required. You can add DOCUMENTED ONLY or UNTESTED evidence; VERIFIED still comes only from a passing automatic check. A task that waits on unfinished tasks cannot start, says why on its card, and loops are refused. The Board filters by priority, assignee, waiting, due soon and gated, and its search also covers comments. |
+| Backup and restore | Working | **VERIFIED** by 3 tests and `npm run check:ui`. "Back up now" writes the journal and settings, with a checksum, to `data/backups/` and journals that it did. `npm run restore` builds a new database only, refuses a damaged file, and the restored state equals the original. Restoring onto your real data has not been done (by design it never overwrites). |
+| Stall detection and honest health | Working | **VERIFIED** by 4 tests and `npm run check:ui`: a quiet agent was flagged by the watchdog and seen greyed out at the help desk. States are ACTIVE, WAITING, STALLED, PAUSED, DISCONNECTED and UNKNOWN. A pause or a restart is not counted as a stall. |
+| Usage & Operations | Working | **VERIFIED** by 4 tests and `npm run check:ui`: $0.00 spent, a $0.00 ceiling that refuses any billed use from anyone, UNKNOWN quota for all 4 agents, and journal counts by type and by who wrote them. Usage by project counts only events recorded since this version. |
+| Backpressure on approvals | Working | **VERIFIED** by 4 tests and `npm run check:ui`. When 5 approval requests are open (`ACC_APPROVAL_CAP`), simulated agents stop starting new work and stop adding requests. They wait in the lounge marked "waiting for the Founder", the office shows a banner, and work resumes as you decide. Nothing is approved or rejected automatically. The Inbox groups requests by project and type. "Reject all simulated requests" needs two clicks, touches simulated requests only, and records each rejection as your decision. The existing demo backlog (154) was left for you. |
+| Workplace (team chat) | Working | **VERIFIED** by a test and `npm run check:ui`: it shows only journaled agent messages, each labeled SIMULATION, per agent or for the team, by keyboard. |
 | Office on a real phone, touch panning | Not run | **UNTESTED** on a device. Checked only in a 390 px emulated phone screenshot: the HUD fits, the scene pans sideways, and a "Who's where" list under it gives the same information as text. |
 | Screen-reader use (VoiceOver) | Not run | **UNTESTED.** axe covers labels and roles, but no one has listened with a screen reader. The task drawer was not separately axe-scanned. |
 | PWA install on a phone | Manifest present | **UNTESTED.** Not installed on a device, and the server is localhost-only on purpose. |
 
 ## Tests
 
-Command `npm test` (Node built-in test runner) last result: **63 passed, 0 failed**. They cover:
+Command `npm test` (Node built-in test runner) last result: **91 passed, 0 failed**. They cover:
+
+- Phase 2 core (24): permissions and risky classes, evidence and dependency rules, backup/restore identity, watchdog and health states, the $0 ceiling, usage totals
 
 - knowledge sources (18): allowed files only, read-only snapshots, freshness warnings, secret stop, nested vaults, connect/preview/revoke journaled, local index removed on revoke
 
@@ -139,4 +157,6 @@ The journal is append-only, so nothing was edited or deleted. Two correction eve
    - **Auto-Mixing Co-Pilot is stopped:** the note `docs/rnd/M1-RnD-Report.md` has number runs that look like card numbers. Please check it in Obsidian. If it is harmless, say so and I will add a narrow, documented exception for that note.
    - **Old copy:** your Music Central copy is 24 commits behind `main`. Updating it is your call; I will not pull or check out.
    - **Accept ADR 0002** (knowledge sources).
-5. **Phase 3 direction (later, no action now):** with a personal Gemini Pro plan, my proposal for a first live pilot is Google, after re-checking its terms.
+5. **Phase 2 core:** review PR 3 (`phase-2-core`) after PR 2, and accept ADR 0003. Try Settings, Workplace and Usage in the demo.
+   - The demo has 154 simulated approval requests waiting from before the cap existed. They are harmless. New ones stop at 5. You can clear them with "Reject all simulated requests" in the Inbox (your click), or leave them.
+6. **Phase 3 direction (later, no action now):** with a personal Gemini Pro plan, my proposal for a first live pilot is Google, after re-checking its terms.

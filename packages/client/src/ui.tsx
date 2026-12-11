@@ -39,7 +39,7 @@ export const clock = (iso: string) => new Date(iso).toLocaleTimeString([], { hou
 
 export const ACTIVITY_LABEL: Record<string, string> = {
   idle: 'Idle', planning: 'Planning', coding: 'Coding', researching: 'Researching', designing: 'Designing',
-  reviewing: 'Reviewing', waiting: 'Waiting for review', blocked: 'Blocked', paused: 'Paused',
+  reviewing: 'Reviewing', waiting: 'Waiting for review', blocked: 'Blocked', paused: 'Paused', stalled: 'Stalled',
 };
 
 /** Real AI name first (who it is), nickname second. Extra agents with no real counterpart say so. */
@@ -50,4 +50,15 @@ export function AgentName({ agent }: { agent: Pick<Agent, 'name' | 'realName'> }
       <span className="nick">{agent.realName ? agent.name : 'extra agent'}</span>
     </span>
   );
+}
+
+/** Deadline label and tone: overdue, due soon, or later. Completed tasks are never overdue. */
+export function dueInfo(due: string, status: string, today = new Date()): { label: string; tone: 'overdue' | 'soon' | 'later' | 'done' } {
+  const d = new Date(`${due}T23:59:59`);
+  const days = Math.ceil((d.getTime() - today.getTime()) / 86_400_000);
+  const nice = new Date(`${due}T12:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  if (status === 'completed') return { label: `Due ${nice}`, tone: 'done' };
+  if (days < 0) return { label: `Overdue · ${nice}`, tone: 'overdue' };
+  if (days <= 2) return { label: days === 0 ? 'Due today' : `Due ${nice}`, tone: 'soon' };
+  return { label: `Due ${nice}`, tone: 'later' };
 }

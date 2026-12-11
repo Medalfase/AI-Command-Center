@@ -2,20 +2,11 @@
 // a refused command never touches the journal. Founder actions are real actions,
 // so their events carry source "live" even when they act on simulated tasks.
 import { randomUUID } from 'node:crypto';
-import type { EventDraft, Priority, TaskStatus, WorkKind } from '@acc/shared';
-import { ASSIGNABLE, canTake, TASK_STATUSES } from '@acc/shared';
+import type { AgentScope, Command, EventDraft, Priority, WorkKind } from '@acc/shared';
+export type { Command } from '@acc/shared';
+import { ASSIGNABLE, canTake, checkScope, TASK_STATUSES } from '@acc/shared';
 import type { DispatchResult, Store } from './store.ts';
 
-export type Command =
-  | { type: 'move_task'; taskId: string; to: TaskStatus }
-  | { type: 'resolve_approval'; approvalId: string; decision: 'approved' | 'rejected'; note?: string }
-  | { type: 'pause_all'; reason?: string }
-  | { type: 'resume_all' }
-  | { type: 'set_agent_enabled'; agentId: string; enabled: boolean }
-  | { type: 'message_team'; text: string }
-  | { type: 'create_task'; projectId: string; title: string; kind: WorkKind; priority: Priority; acceptance?: string; assignee?: string }
-  | { type: 'assign_task'; taskId: string; assignee: string }
-  | { type: 'set_knowledge_access'; sourceId: string; access: 'none' | 'preview' | 'read' };
 
 const KINDS: WorkKind[] = ['code', 'research', 'design', 'plan', 'review'];
 const PRIORITIES: Priority[] = ['low', 'normal', 'high', 'urgent'];
@@ -58,6 +49,26 @@ export function runCommand(store: Store, cmd: Command, actor: CommandActor = 'fo
           drafts.push({ type: 'task.progress', source: 'live', actor, payload: { taskId: task.id, progress: 60 } });
         }
       }
+      // Approving a permission request applies exactly the permissions it asked for.
+      if (a.kind === 'permission' && a.scopeChange && cmd.decision === 'approved') {
+        drafts.push({ type: 'agent.scope_set', source: 'live', actor, payload: { agentId: a.scopeChange.agentId, scope: a.scopeChange.scope, approvalId: a.id } });
+      }
+      return store.dispatch(drafts);
+    }
+    case 'reject_simulated_approvals': {
+      // The Founder's one click on simulated requests only. Each is rejected as a normal Founder decision.
+      const note = (String(cmd.note ?? '').trim() || 'Rejected in bulk by the Founder: simulated request').slice(0, 300);
+      const drafts: EventDraft[] = [];
+      for (const id of s.approvalOrder) {
+        const a = s.approvals[id];
+        if (a.status !== 'pending' || a.source !== 'simulated') continue;
+        drafts.push({ type: 'approval.resolved', source: 'live', actor, payload: { approvalId: a.id, decision: 'rejected', note } });
+        const task = a.taskId ? s.tasks[a.taskId] : undefined;
+        if (task && a.kind === 'task_completion' && task.status === 'awaiting_approval') {
+          drafts.push({ type: 'task.moved', source: 'live', actor, payload: { taskId: task.id, from: 'awaiting_approval', to: 'in_progress', reason: note } });
+        }
+      }
+      if (!drafts.length) return fail('No simulated requests are waiting');
       return store.dispatch(drafts);
     }
     case 'pause_all':
@@ -82,7 +93,7 @@ export function runCommand(store: Store, cmd: Command, actor: CommandActor = 'fo
       if (!s.projects[cmd.projectId]) return fail('Pick a project');
       if (!KINDS.includes(cmd.kind)) return fail('Pick a type of work');
       if (!PRIORITIES.includes(cmd.priority)) return fail('Pick a priority');
-      if (cmd.assignee) { const why = canTake(s, cmd.assignee, cmd.kind); if (why) return fail(why); }
+      if (cmd.assignee) { const why = canTake(s, cmd.assignee, cmd.kind, cmd.projectId); if (why) return fail(why); }
       const now = new Date().toISOString();
       const id = `T-${randomUUID().slice(0, 6).toUpperCase()}`;
       const drafts: EventDraft[] = [{
@@ -106,11 +117,46 @@ export function runCommand(store: Store, cmd: Command, actor: CommandActor = 'fo
       const task = s.tasks[cmd.taskId];
       if (!task) return fail('Unknown task');
       if (!ASSIGNABLE.includes(task.status)) return fail('Only tasks in Backlog or Planned can be assigned; this one has already started');
-      const why = canTake(s, cmd.assignee, task.kind);
+      const why = canTake(s, cmd.assignee, task.kind, task.projectId);
       if (why) return fail(why);
       const drafts: EventDraft[] = [{ type: 'task.assigned', source: 'live', actor, payload: { taskId: task.id, assignee: cmd.assignee } }];
       if (task.status === 'backlog') drafts.push({ type: 'task.moved', source: 'live', actor, payload: { taskId: task.id, from: 'backlog', to: 'planned' } });
       return store.dispatch(drafts);
+    }
+    case 'comment_task': {
+      const t = s.tasks[cmd.taskId];
+      if (!t) return fail('Unknown task');
+      const text = String(cmd.text ?? '').trim().slice(0, 2000);
+      if (!text) return fail('Write a comment first');
+      return store.dispatch([{ type: 'task.commented', source: 'live', actor, payload: { taskId: t.id, comment: { id: randomUUID(), by: actor, text, ts: new Date().toISOString(), source: 'live' } } }]);
+    }
+    case 'set_dependencies': {
+      if (!s.tasks[cmd.taskId]) return fail('Unknown task');
+      return store.dispatch([{ type: 'task.dependencies_set', source: 'live', actor, payload: { taskId: cmd.taskId, dependsOn: [...new Set(cmd.dependsOn ?? [])] } }]);
+    }
+    case 'update_task': {
+      if (!s.tasks[cmd.taskId]) return fail('Unknown task');
+      if (cmd.priority && !PRIORITIES.includes(cmd.priority)) return fail('Pick a priority');
+      return store.dispatch([{ type: 'task.updated', source: 'live', actor, payload: { taskId: cmd.taskId, priority: cmd.priority, due: cmd.due } }]);
+    }
+    case 'add_evidence': {
+      const t = s.tasks[cmd.taskId];
+      if (!t) return fail('Unknown task');
+      // VERIFIED only ever comes from an automatic check the system observed, never from a person.
+      if (cmd.label !== 'DOCUMENTED ONLY' && cmd.label !== 'UNTESTED') return fail('You can add DOCUMENTED ONLY or UNTESTED evidence. VERIFIED comes only from an automatic check.');
+      const summary = String(cmd.summary ?? '').trim().slice(0, 1000);
+      if (!summary) return fail('Say what the evidence is');
+      return store.dispatch([{ type: 'evidence.added', source: 'live', actor, payload: { taskId: t.id, evidence: { id: randomUUID(), label: cmd.label, summary, by: actor, ts: new Date().toISOString(), source: 'live' } } }]);
+    }
+    case 'set_agent_scope': {
+      const scope: AgentScope = {
+        kinds: [...new Set(cmd.scope?.kinds ?? [])], sources: [...new Set(cmd.scope?.sources ?? [])],
+        projects: cmd.scope?.projects === 'all' ? 'all' : [...new Set(cmd.scope?.projects ?? [])],
+      };
+      const bad = checkScope(s, cmd.agentId, scope);
+      if (bad) return fail(bad);
+      if (sources && scope.sources.some((x) => !sources(x))) return fail('Unknown knowledge source');
+      return store.dispatch([{ type: 'agent.scope_set', source: 'live', actor, payload: { agentId: cmd.agentId, scope } }]);
     }
     case 'set_knowledge_access': {
       const src = sources?.(cmd.sourceId);

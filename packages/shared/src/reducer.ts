@@ -18,6 +18,10 @@ export function initialState(): State {
     approvalOrder: [],
     messages: [],
     usage: {},
+    usageByProject: {},
+    scopes: {},
+    lastSeen: {},
+    stalled: {},
     paused: false,
     baseSpendCeilingUsd: 0,
     spentUsd: 0,
@@ -33,7 +37,11 @@ const patchTask = (s: State, id: string, patch: Partial<Task>, ts: string): Stat
 };
 
 export function reduce(state: State, e: JournalEvent): State {
-  const s: State = { ...state, seq: e.seq };
+  let s: State = { ...state, seq: e.seq };
+  if (e.actor.startsWith('agent:')) {
+    const id = e.actor.slice(6);
+    s = { ...s, lastSeen: { ...(s.lastSeen ?? {}), [id]: e.ts } };
+  }
   switch (e.type) {
     case 'agent.registered': {
       const a = e.payload.agent;
@@ -50,6 +58,14 @@ export function reduce(state: State, e: JournalEvent): State {
       if (!a) return s;
       return { ...s, agents: { ...s.agents, [a.id]: { ...a, enabled: e.payload.enabled } } };
     }
+    case 'agent.health': {
+      const { [e.payload.agentId]: _old, ...rest } = s.stalled ?? {};
+      return { ...s, stalled: e.payload.status === 'stalled' ? { ...rest, [e.payload.agentId]: { since: e.ts, reason: e.payload.reason } } : rest };
+    }
+    case 'backup.created':
+      return s;
+    case 'agent.scope_set':
+      return { ...s, scopes: { ...(s.scopes ?? {}), [e.payload.agentId]: e.payload.scope } };
     case 'agent.activity':
       return {
         ...s,
@@ -87,6 +103,19 @@ export function reduce(state: State, e: JournalEvent): State {
     }
     case 'task.progress':
       return patchTask(s, e.payload.taskId, { progress: Math.max(0, Math.min(100, e.payload.progress)) }, e.ts);
+    case 'task.commented': {
+      const t = s.tasks[e.payload.taskId];
+      if (!t) return s;
+      return patchTask(s, t.id, { comments: [...(t.comments ?? []), e.payload.comment] }, e.ts);
+    }
+    case 'task.dependencies_set':
+      return patchTask(s, e.payload.taskId, { dependsOn: e.payload.dependsOn }, e.ts);
+    case 'task.updated': {
+      const patch: Partial<Task> = {};
+      if (e.payload.priority) patch.priority = e.payload.priority;
+      if (e.payload.due !== undefined) patch.due = e.payload.due ?? undefined;
+      return patchTask(s, e.payload.taskId, patch, e.ts);
+    }
     case 'evidence.added': {
       const t = s.tasks[e.payload.taskId];
       if (!t) return s;
@@ -115,8 +144,15 @@ export function reduce(state: State, e: JournalEvent): State {
       const u = s.usage[e.payload.agentId] ?? { requests: 0, durationMs: 0, tokens: null, costUsd: 0 };
       const tokens =
         e.payload.tokens === null ? u.tokens : (u.tokens ?? 0) + e.payload.tokens;
+      const pid = e.payload.projectId;
+      const pu = pid ? (s.usageByProject?.[pid] ?? { requests: 0, durationMs: 0, tokens: null, costUsd: 0 }) : undefined;
+      const usageByProject = pid && pu ? { ...(s.usageByProject ?? {}), [pid]: {
+        requests: pu.requests + e.payload.requests, durationMs: pu.durationMs + e.payload.durationMs,
+        tokens: e.payload.tokens === null ? pu.tokens : (pu.tokens ?? 0) + e.payload.tokens, costUsd: pu.costUsd + e.payload.costUsd,
+      } } : s.usageByProject;
       return {
         ...s,
+        usageByProject,
         spentUsd: s.spentUsd + e.payload.costUsd,
         usage: {
           ...s.usage,
@@ -134,7 +170,7 @@ export function reduce(state: State, e: JournalEvent): State {
     case 'system.paused':
       return { ...s, paused: true, pausedAt: e.ts };
     case 'system.resumed':
-      return { ...s, paused: false, pausedAt: undefined };
+      return { ...s, paused: false, pausedAt: undefined, resumedAt: e.ts };
     case 'journal.annotated': {
       const annotations = { ...s.annotations };
       for (const seq of e.payload.seqs) annotations[seq] = { attributedTo: e.payload.attributedTo, note: e.payload.note, bySeq: e.seq };

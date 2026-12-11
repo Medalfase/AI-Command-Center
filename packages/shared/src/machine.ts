@@ -1,6 +1,6 @@
 // Task state machine and command validation. The server validates every event
 // with these rules before it is journaled; the client uses them to pre-check drags.
-import type { Actor, EventDraft, State, TaskStatus, WorkKind } from './types.ts';
+import type { Actor, AgentHealth, AgentScope, ApprovalKind, EventDraft, State, TaskStatus, WorkKind } from './types.ts';
 
 export const TRANSITIONS: Record<TaskStatus, readonly TaskStatus[]> = {
   backlog: ['planned'],
@@ -38,6 +38,32 @@ export function approvedCompletionFor(state: State, taskId: string) {
     .find((a) => a.taskId === taskId && a.kind === 'task_completion' && a.status === 'approved');
 }
 
+/** Dependencies that are not Completed yet. */
+export function unfinishedDeps(state: State, taskId: string) {
+  return (state.tasks[taskId]?.dependsOn ?? []).map((id) => state.tasks[id]).filter((d) => d && d.status !== 'completed');
+}
+
+/** Why a task cannot start yet, or null. */
+export function waitingReason(state: State, taskId: string): string | null {
+  const open = unfinishedDeps(state, taskId);
+  if (!open.length) return null;
+  return `Waiting on ${open.map((d) => `“${d.title}” (${d.status.replace('_', ' ')})`).join(', ')}`;
+}
+
+/** Would `taskId` depending on `deps` create a loop? */
+export function makesCycle(state: State, taskId: string, deps: string[]): boolean {
+  const seen = new Set<string>();
+  const stack = [...deps];
+  while (stack.length) {
+    const id = stack.pop()!;
+    if (id === taskId) return true;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    stack.push(...(state.tasks[id]?.dependsOn ?? []));
+  }
+  return false;
+}
+
 /** Check whether a task may move. Returns a human-readable reason when it may not. */
 export function checkMove(state: State, taskId: string, to: TaskStatus, actor: Actor): string | null {
   const task = state.tasks[taskId];
@@ -49,7 +75,12 @@ export function checkMove(state: State, taskId: string, to: TaskStatus, actor: A
   if (to === 'awaiting_approval' && !pendingApprovalFor(state, taskId)) {
     return 'Only an open approval request puts a task in Awaiting Founder Approval';
   }
+  if (to === 'in_progress' && (task.status === 'planned' || task.status === 'blocked')) {
+    const wait = waitingReason(state, taskId);
+    if (wait) return wait;
+  }
   if (to === 'completed') {
+    if (!task.evidence.length) return 'A task needs at least one evidence record before it can be completed';
     if (task.requiresApproval && !approvedCompletionFor(state, taskId)) {
       return 'This task needs the Founder’s approval before it can be completed';
     }
@@ -60,21 +91,143 @@ export function checkMove(state: State, taskId: string, to: TaskStatus, actor: A
   return null;
 }
 
-export const KIND_LABEL: Record<WorkKind, string> = { code: 'code', research: 'research', review: 'review', plan: 'planning', design: 'design' };
+// ------------------------------------------------------------------ health
+
+const WORKING = ['planning', 'coding', 'researching', 'designing', 'reviewing'];
+
+/** The agent's honest state, from the journal only. */
+export function healthOf(state: State, agentId: string): AgentHealth {
+  const a = state.agents[agentId];
+  if (!a) return 'UNKNOWN';
+  if (!a.enabled) return 'DISCONNECTED';
+  if (state.paused) return 'PAUSED';
+  if (state.stalled?.[agentId]) return 'STALLED';
+  // A live agent would need an adapter that reports on it; none exists yet.
+  if (a.source === 'live' || !state.lastSeen?.[agentId]) return 'UNKNOWN';
+  return WORKING.includes(state.presence[agentId]?.activity ?? 'idle') ? 'ACTIVE' : 'WAITING';
+}
+
+export const HEALTH_HELP: Record<AgentHealth, string> = {
+  ACTIVE: 'Working now.', WAITING: 'No work right now, or waiting on someone else.',
+  STALLED: 'Has work but has shown no sign of life for too long.', PAUSED: 'Pause All is on.',
+  DISCONNECTED: 'Disabled.', UNKNOWN: 'Nothing observed yet, or no way to ask.',
+};
 
 /**
- * Can this agent take this kind of work? Returns null when yes, otherwise a plain reason.
- * Used by the Founder's "Assign to…" and by the validator, so the UI and the journal agree.
+ * Watchdog: agents with work in progress that have shown no sign of life for `stallMs`.
+ * `watchingSince` is when the watchdog started, so a restart or a long pause is not a stall.
+ * Returns the events to journal (as "system").
  */
-export function canTake(state: State, agentId: string, kind: WorkKind): string | null {
+export function detectStalls(state: State, now: number, stallMs: number, watchingSince: number): EventDraft[] {
+  if (state.paused) return [];
+  const out: EventDraft[] = [];
+  const since = Math.max(watchingSince, state.resumedAt ? Date.parse(state.resumedAt) : 0);
+  for (const id of state.agentOrder) {
+    const a = state.agents[id];
+    const stall = state.stalled?.[id];
+    if (stall) {
+      // Back to life (or no longer has work, or was disabled): journal the recovery.
+      const seen = state.lastSeen?.[id];
+      const working = state.taskOrder.some((t) => state.tasks[t].assignee === id && state.tasks[t].status === 'in_progress');
+      if ((seen && seen > stall.since) || !working || !a.enabled) {
+        out.push({ type: 'agent.health', source: a.source, actor: 'system', payload: { agentId: id, status: 'recovered', reason: !a.enabled ? 'Disabled' : !working ? 'No work in progress any more' : 'Acting again' } });
+      }
+      continue;
+    }
+    if (!a.enabled) continue;
+    const working = state.taskOrder.some((t) => state.tasks[t].assignee === id && state.tasks[t].status === 'in_progress');
+    if (!working) continue;
+    const last = Math.max(since, state.lastSeen?.[id] ? Date.parse(state.lastSeen[id]) : 0);
+    const quiet = now - last;
+    if (quiet >= stallMs) {
+      out.push({ type: 'agent.health', source: a.source, actor: 'system', payload: { agentId: id, status: 'stalled', reason: `No sign of life for ${Math.round(quiet / 1000)} s while it has work in progress` } });
+    }
+  }
+  return out;
+}
+
+// ------------------------------------------------------------------ backpressure
+
+/** Open approval requests at which simulated agents stop starting new work. */
+export const DEFAULT_APPROVAL_CAP = 5;
+
+export const openApprovals = (state: State) => state.approvalOrder.filter((id) => state.approvals[id].status === 'pending').length;
+
+/** True when the Founder's inbox is full enough that agents should wait instead of adding to it. */
+export const waitingForFounder = (state: State, cap = DEFAULT_APPROVAL_CAP) => cap > 0 && openApprovals(state) >= cap;
+
+export const KIND_LABEL: Record<WorkKind, string> = { code: 'code', research: 'research', review: 'review', plan: 'planning', design: 'design' };
+
+/** The agent's permissions: what the Founder set, or by default every kind it can do, every project, no vaults. */
+export function scopeOf(state: State, agentId: string): AgentScope {
+  const set = state.scopes?.[agentId];
+  if (set) return set;
+  return { kinds: [...(state.agents[agentId]?.capabilities ?? [])], projects: 'all', sources: [] };
+}
+
+const whoOf = (state: State, agentId: string) => {
+  const a = state.agents[agentId];
+  return a ? (a.realName ? `${a.realName} (${a.name})` : a.name) : agentId;
+};
+
+/**
+ * Can this agent take this kind of work (in this project)? Returns null when yes, otherwise a plain reason.
+ * Checks what it can do (capabilities) and what the Founder allows (scope).
+ * Used by the Founder's "Assign to…", the simulation and the validator, so all three agree.
+ */
+export function canTake(state: State, agentId: string, kind: WorkKind, projectId?: string): string | null {
   const a = state.agents[agentId];
   if (!a) return 'Unknown agent';
-  const who = a.realName ? `${a.realName} (${a.name})` : a.name;
+  const who = whoOf(state, agentId);
   if (!a.enabled) return `${who} is disabled`;
   if (!a.capabilities.includes(kind)) {
     return `${who} can’t take ${KIND_LABEL[kind]} work: it does ${a.capabilities.map((k) => KIND_LABEL[k]).join(' and ')}`;
   }
+  const scope = scopeOf(state, agentId);
+  if (!scope.kinds.includes(kind)) return `${who} is not allowed ${KIND_LABEL[kind]} work (Settings → Permissions)`;
+  if (projectId && scope.projects !== 'all' && !scope.projects.includes(projectId)) {
+    return `${who} is not allowed to work on ${state.projects[projectId]?.name ?? projectId} (Settings → Permissions)`;
+  }
   return null;
+}
+
+/** May this agent read this knowledge source? Null when yes. */
+export function canRead(state: State, agentId: string, sourceId: string): string | null {
+  if (!state.agents[agentId]) return 'Unknown agent';
+  return scopeOf(state, agentId).sources.includes(sourceId) ? null : `${whoOf(state, agentId)} is not allowed to read “${sourceId}” (Settings → Permissions)`;
+}
+
+/** True when `next` allows anything `prev` did not. Widening permissions is a risky action. */
+export function widens(prev: AgentScope, next: AgentScope): boolean {
+  if (next.kinds.some((k) => !prev.kinds.includes(k))) return true;
+  if (next.sources.some((x) => !prev.sources.includes(x))) return true;
+  if (prev.projects === 'all') return false;
+  if (next.projects === 'all') return true;
+  return next.projects.some((p) => !(prev.projects as string[]).includes(p));
+}
+
+/** Checks a scope against the registry. Null when it is valid. */
+export function checkScope(state: State, agentId: string, scope: AgentScope): string | null {
+  const a = state.agents[agentId];
+  if (!a) return 'Unknown agent';
+  if (!scope || !Array.isArray(scope.kinds) || !Array.isArray(scope.sources) || !(scope.projects === 'all' || Array.isArray(scope.projects))) return 'Malformed permissions';
+  const cannot = scope.kinds.filter((k) => !a.capabilities.includes(k));
+  if (cannot.length) return `${whoOf(state, agentId)} can’t do ${cannot.map((k) => KIND_LABEL[k]).join(' or ')} work, so it can’t be allowed it`;
+  if (scope.projects !== 'all' && scope.projects.some((p) => !state.projects[p])) return 'Unknown project';
+  return null;
+}
+
+/**
+ * Which risky class an event belongs to, if any. Agents may never emit these directly;
+ * they must request a typed approval, and only the Founder's approval carries them out.
+ */
+export function riskOf(state: State, e: EventDraft): ApprovalKind | null {
+  switch (e.type) {
+    case 'project.created': return 'new_project';
+    case 'agent.scope_set': return widens(scopeOf(state, e.payload.agentId), e.payload.scope) ? 'permission' : null;
+    case 'usage.recorded': return e.payload.costUsd > 0 ? 'spending' : null;
+    default: return null;
+  }
 }
 
 /** Only work that has not started can be given to someone else. */
@@ -95,11 +248,24 @@ export function validate(state: State, e: EventDraft): string | null {
     if (agent.source !== e.source) return 'Event source does not match the agent’s source';
   }
 
+  if (agentId) {
+    const risk = riskOf(state, e);
+    if (risk && risk !== 'spending') return `Agents cannot do this directly (${risk.replace('_', ' ')}): request a Founder approval instead`;
+  }
+
   switch (e.type) {
     case 'task.moved': {
       const task = state.tasks[e.payload.taskId];
       if (task && task.status !== e.payload.from) return 'Task has moved since this was requested';
-      return checkMove(state, e.payload.taskId, e.payload.to, e.actor);
+      const why = checkMove(state, e.payload.taskId, e.payload.to, e.actor);
+      if (why) return why;
+      // An agent starting work must be allowed that work in that project.
+      if (agentId && task && e.payload.to === 'in_progress' && task.assignee) return canTake(state, task.assignee, task.kind, task.projectId);
+      return null;
+    }
+    case 'agent.scope_set': {
+      if (!isFounderControl(e.actor)) return 'Only the Founder can change an agent’s permissions';
+      return checkScope(state, e.payload.agentId, e.payload.scope);
     }
     case 'approval.resolved': {
       if (!isFounderControl(e.actor)) return 'Only the Founder can resolve approvals';
@@ -109,7 +275,13 @@ export function validate(state: State, e: EventDraft): string | null {
       return null;
     }
     case 'approval.requested': {
-      if (state.approvals[e.payload.approval.id]) return 'Duplicate approval id';
+      const ap = e.payload.approval;
+      if (state.approvals[ap.id]) return 'Duplicate approval id';
+      if (ap.kind === 'permission') {
+        if (!ap.scopeChange) return 'A permission request must say which permissions it asks for';
+        const bad = checkScope(state, ap.scopeChange.agentId, ap.scopeChange.scope);
+        if (bad) return bad;
+      }
       return null;
     }
     case 'evidence.added': {
@@ -153,13 +325,39 @@ export function validate(state: State, e: EventDraft): string | null {
       if (!t) return 'Unknown task';
       if (e.payload.assignee) {
         if (!ASSIGNABLE.includes(t.status) && isFounderControl(e.actor)) return 'Only tasks in Backlog or Planned can be assigned; this one has already started';
-        return canTake(state, e.payload.assignee, t.kind);
+        return canTake(state, e.payload.assignee, t.kind, t.projectId);
       }
+      return null;
+    }
+    case 'task.commented': {
+      if (!state.tasks[e.payload.taskId]) return 'Unknown task';
+      if (!e.payload.comment.text.trim()) return 'A comment needs text';
+      return null;
+    }
+    case 'task.dependencies_set': {
+      const t = state.tasks[e.payload.taskId];
+      if (!t) return 'Unknown task';
+      if (!isFounderControl(e.actor)) return 'Only the Founder can set dependencies';
+      if (e.payload.dependsOn.some((d) => !state.tasks[d])) return 'Unknown task in dependencies';
+      if (e.payload.dependsOn.includes(t.id) || makesCycle(state, t.id, e.payload.dependsOn)) return 'That would make tasks wait on each other in a loop';
+      return null;
+    }
+    case 'task.updated': {
+      if (!state.tasks[e.payload.taskId]) return 'Unknown task';
+      if (!isFounderControl(e.actor)) return 'Only the Founder can change priority or deadline';
+      if (e.payload.due && !/^\d{4}-\d{2}-\d{2}$/.test(e.payload.due)) return 'A deadline is a date (YYYY-MM-DD)';
       return null;
     }
     case 'knowledge.access':
       if (!isFounderControl(e.actor)) return 'Only the Founder can connect or revoke a knowledge source';
       if (!['none', 'preview', 'read'].includes(e.payload.access)) return 'Unknown access level';
+      return null;
+    case 'agent.health':
+      if (e.actor !== 'system') return 'Only the watchdog reports agent health';
+      if (!state.agents[e.payload.agentId]) return 'Unknown agent';
+      return null;
+    case 'backup.created':
+      if (!isFounderControl(e.actor)) return 'Only the Founder makes backups';
       return null;
     case 'journal.annotated':
       if (e.actor !== 'system') return 'Only the system can append journal corrections';

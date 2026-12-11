@@ -6,6 +6,7 @@ import { Store } from './store.ts';
 import { seedIfEmpty, syncAgentProfiles } from './seed.ts';
 import { SimulationEngine } from './engine.ts';
 import { createApp } from './http.ts';
+import { Watchdog } from './watchdog.ts';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const dbPath = process.env.ACC_DB ?? `${root}data/journal.db`;
@@ -19,8 +20,17 @@ try {
   const synced = syncAgentProfiles(store);
   if (synced) console.log(`agent registry: ${synced} profile update(s) appended from seed/agents.json`);
 } catch (err) { console.warn(String(err)); }
-const engine = new SimulationEngine(store, { tickMs: Number(process.env.ACC_TICK_MS ?? 2200), log: (m) => console.warn(m) });
+const engine = new SimulationEngine(store, {
+  tickMs: Number(process.env.ACC_TICK_MS ?? 2200), log: (m) => console.warn(m),
+  // Now and then a simulated agent goes quiet, as if it crashed, so the watchdog has something real to notice.
+  // Agents stop starting new work while this many approval requests are open.
+  approvalCap: Number(process.env.ACC_APPROVAL_CAP ?? 5),
+  stallChance: Number(process.env.ACC_STALL_CHANCE ?? 0.004), stallForMs: Number(process.env.ACC_STALL_FOR_MS ?? 75_000),
+});
 engine.start();
+// Watches for simulated agents that go quiet while they have work (see watchdog.ts).
+const watchdog = new Watchdog(store, { stallMs: Number(process.env.ACC_STALL_MS ?? 45_000), log: (m) => console.warn(m) });
+watchdog.start();
 
 const dist = `${root}packages/client/dist`;
 // ACC_COMMAND_ACTOR=automated-check is used by the UI test harness on a throwaway journal,
@@ -29,7 +39,8 @@ const commandActor = process.env.ACC_COMMAND_ACTOR === 'automated-check' ? 'auto
 const knowledgeConfig = process.env.ACC_KNOWLEDGE_CONFIG ?? `${root}config/knowledge-sources.json`;
 // The local index of vault notes lives next to the journal, in the git-ignored data folder.
 const knowledgeCache = join(dirname(dbPath), 'knowledge-index');
-const server = createApp(store, engine, existsSync(dist) ? dist : undefined, { commandActor, knowledgeConfig, knowledgeCache });
+const backupDir = join(dirname(dbPath), 'backups');
+const server = createApp(store, engine, existsSync(dist) ? dist : undefined, { commandActor, knowledgeConfig, knowledgeCache, backupDir, stallMs: watchdog.stallMs });
 server.listen(port, host, () => {
   console.log(`AI Command Center API on http://${host}:${port}`);
   console.log(`journal ${dbPath}: ${journal.count()} events${seeded ? ' (seeded)' : ' (replayed)'}; paused=${store.state.paused}`);
@@ -37,6 +48,6 @@ server.listen(port, host, () => {
   if (commandActor !== 'founder') console.log(`Commands on this server are recorded as "${commandActor}", not the Founder.`);
 });
 
-const shutdown = () => { engine.dispose(); server.close(); journal.close(); process.exit(0); };
+const shutdown = () => { watchdog.stop(); engine.dispose(); server.close(); journal.close(); process.exit(0); };
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);
