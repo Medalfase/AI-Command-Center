@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { Journal } from './journal.ts';
 import { Store } from './store.ts';
-import { seedIfEmpty } from './seed.ts';
+import { seedIfEmpty, syncAgentProfiles } from './seed.ts';
 import { SimulationEngine } from './engine.ts';
 import { createApp } from './http.ts';
 
@@ -14,6 +14,10 @@ const host = '127.0.0.1';
 const journal = new Journal(dbPath);
 const store = new Store(journal);
 const seeded = seedIfEmpty(store);
+try {
+  const synced = syncAgentProfiles(store);
+  if (synced) console.log(`agent registry: ${synced} profile update(s) appended from seed/agents.json`);
+} catch (err) { console.warn(String(err)); }
 const engine = new SimulationEngine(store, { tickMs: Number(process.env.ACC_TICK_MS ?? 2200), log: (m) => console.warn(m) });
 engine.start();
 

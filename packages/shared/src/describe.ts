@@ -1,5 +1,5 @@
 // Plain-language one-liners for events (activity stream and history).
-import type { JournalEvent, State } from './types.ts';
+import type { Agent, JournalEvent, State } from './types.ts';
 import { STATUS_LABEL } from './types.ts';
 
 export function actorName(state: State, actor: string): string {
@@ -7,7 +7,13 @@ export function actorName(state: State, actor: string): string {
   if (actor === 'automated-check') return 'Automated check';
   if (actor === 'system') return 'System';
   const id = actor.startsWith('agent:') ? actor.slice(6) : actor;
-  return state.agents[id]?.name ?? id;
+  const a = state.agents[id];
+  return a ? agentFullName(a) : id;
+}
+
+/** Real name first, nickname second: "Claude (Forge)". Agents with no real counterpart keep their nickname. */
+export function agentFullName(a: Pick<Agent, 'name' | 'realName'>): string {
+  return a.realName ? `${a.realName} (${a.name})` : a.name;
 }
 
 /** Who really did it: a later journal.annotated correction overrides the recorded actor. */
@@ -19,7 +25,7 @@ export function describeEvent(state: State, e: JournalEvent): string {
   const who = actorName(state, effectiveActor(state, e));
   const task = (id: string) => state.tasks[id]?.title ?? id;
   switch (e.type) {
-    case 'agent.registered': return `${e.payload.agent.name} joined as ${e.payload.agent.roleLabel}`;
+    case 'agent.registered': return `${agentFullName(e.payload.agent)} registered as ${e.payload.agent.roleLabel}`;
     case 'agent.enabled': return `${actorName(state, 'agent:' + e.payload.agentId)} ${e.payload.enabled ? 'enabled' : 'disabled'} by ${who}`;
     case 'agent.activity': return `${actorName(state, 'agent:' + e.payload.agentId)} is ${e.payload.activity}${e.payload.taskId ? ` · ${task(e.payload.taskId)}` : ''}`;
     case 'project.created': return `Project “${e.payload.project.name}” created`;

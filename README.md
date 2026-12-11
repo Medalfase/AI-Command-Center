@@ -2,7 +2,7 @@
 
 A Founder-controlled dashboard for a team of AI agents. **Phase 1 is a local simulation**: no AI provider is connected, nothing costs money, and every agent action is labeled SIMULATED.
 
-![Mission Control](docs/screenshots/mission-control-desktop.png)
+![Virtual office](docs/screenshots/office-desktop.png)
 
 ## Run it
 

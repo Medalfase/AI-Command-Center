@@ -43,3 +43,24 @@ export function seedIfEmpty(store: Store): boolean {
   if (!r.ok) throw new Error(`seed failed: ${r.error}`);
   return true;
 }
+
+/**
+ * Keeps registered agents in step with seed/agents.json (names, real names, roles, colours).
+ * Changes are appended as new agent.registered events from "system"; enabled state, quota and
+ * history are kept. Running it twice writes nothing the second time.
+ */
+export function syncAgentProfiles(store: Store): number {
+  const drafts: EventDraft[] = [];
+  for (const def of load<Omit<Agent, 'source' | 'enabled' | 'quota' | 'costPerRequestUsd'>[]>('agents.json')) {
+    const cur = store.state.agents[def.id];
+    if (!cur) continue;
+    const next: Agent = { ...cur, ...def };
+    if (JSON.stringify(next) !== JSON.stringify(cur)) {
+      drafts.push({ type: 'agent.registered', source: cur.source, actor: 'system', payload: { agent: next } });
+    }
+  }
+  if (!drafts.length) return 0;
+  const r = store.dispatch(drafts);
+  if (!r.ok) throw new Error(`agent profile sync failed: ${r.error}`);
+  return drafts.length;
+}

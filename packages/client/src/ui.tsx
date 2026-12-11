@@ -1,4 +1,4 @@
-import type { EvidenceLabel, Source, TaskStatus } from '@acc/shared';
+import type { Agent, EvidenceLabel, Source, TaskStatus } from '@acc/shared';
 
 /** Marks anything not done by the Founder through the Founder's controls: tests and corrections. */
 export function ActorTag({ actor, corrected }: { actor: string; corrected?: boolean }) {
@@ -41,3 +41,13 @@ export const ACTIVITY_LABEL: Record<string, string> = {
   idle: 'Idle', planning: 'Planning', coding: 'Coding', researching: 'Researching', designing: 'Designing',
   reviewing: 'Reviewing', waiting: 'Waiting for review', blocked: 'Blocked', paused: 'Paused',
 };
+
+/** Real AI name first (who it is), nickname second. Extra agents with no real counterpart say so. */
+export function AgentName({ agent }: { agent: Pick<Agent, 'name' | 'realName'> }) {
+  return (
+    <span className="agent-name">
+      <span className="strong">{agent.realName ?? agent.name}</span>{' '}
+      <span className="nick">{agent.realName ? agent.name : 'extra agent'}</span>
+    </span>
+  );
+}

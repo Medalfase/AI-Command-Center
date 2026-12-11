@@ -44,7 +44,10 @@ export type Quota = { kind: 'reported'; value: number; unit: string } | { kind: 
 
 export interface Agent {
   id: string;
+  /** Nickname shown in the office (e.g. "Forge"). */
   name: string;
+  /** The real AI this agent stands for (e.g. "Claude"). Missing = an extra agent with no real counterpart. */
+  realName?: string;
   provider: string;
   roleLabel: string;
   /** Kinds of work this agent may be routed (data-driven, no hardcoded roster). */

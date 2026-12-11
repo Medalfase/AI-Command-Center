@@ -1,9 +1,9 @@
 {
-  "ranAt": "2026-12-11T02:03:19.488Z",
+  "ranAt": "2026-12-11T02:52:33.858Z",
   "journal": "throwaway (temp folder, deleted after the run)",
   "commandActor": "automated-check",
   "reducedMotion": {
-    "runningAnimationsNormal": 34,
+    "runningAnimationsNormal": 16,
     "runningAnimationsReduced": 0,
     "mediaQueryMatched": true
   },
@@ -39,6 +39,36 @@
       "detail": ""
     },
     {
+      "name": "Office: one bot per registered agent",
+      "ok": true,
+      "detail": "4 bots, 4 agents"
+    },
+    {
+      "name": "Office: name tags show the real AI name first, nickname second",
+      "ok": true,
+      "detail": "ChatGPT (Atlas) / Claude (Forge) / Gemini (Lumen) / Prism"
+    },
+    {
+      "name": "Office: open a bot's panel with the keyboard",
+      "ok": true,
+      "detail": "20 Tab presses, panel shows \"ChatGPT (Atlas)\""
+    },
+    {
+      "name": "Office: rooms are reachable by keyboard",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Office: the Founder's door opens the Inbox",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Office: Pause All freezes the bots",
+      "ok": true,
+      "detail": "0 office animations running while paused"
+    },
+    {
       "name": "Board: reach a card by keyboard",
       "ok": true,
       "detail": "12 Tab presses"
@@ -61,12 +91,12 @@
     {
       "name": "Inbox: approve with the keyboard",
       "ok": true,
-      "detail": "3 → 2 pending"
+      "detail": "4 → 3 pending"
     },
     {
       "name": "History: search the journal by keyboard",
       "ok": true,
-      "detail": "23 rows"
+      "detail": "29 rows"
     },
     {
       "name": "Focused controls show a visible focus ring",
@@ -76,19 +106,21 @@
     {
       "name": "No event in the check journal is attributed to the Founder",
       "ok": true,
-      "detail": "7 events recorded as automated-check, 0 as Founder"
+      "detail": "9 events recorded as automated-check, 0 as Founder"
     }
   ],
   "axe": {
     "dark/mission": [],
+    "dark/mission:professional": [],
     "dark/board": [],
     "dark/inbox": [],
     "dark/history": [],
     "light/mission": [],
+    "light/mission:professional": [],
     "light/board": [],
     "light/inbox": [],
     "light/history": []
   },
   "founderEventsWritten": 0,
-  "automatedCheckEventsWritten": 7
+  "automatedCheckEventsWritten": 9
 }

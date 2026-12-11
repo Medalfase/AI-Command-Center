@@ -83,6 +83,18 @@ Each piece of evidence attached to a task carries one label: `VERIFIED`, `SIMULA
 - A global **$0 paid-spending ceiling** is part of state. Any action with a non-zero estimated cost is refused unless an approved `spending` approval covers it. Simulated agents cost $0 by definition.
 - **Pause All** is a journal event. The engine checks it before every step and stops its timer, so nothing runs while paused, and the pause survives a restart.
 
+## Presentation: the virtual office (added 2026-12-11)
+
+At the Founder's request, Mission Control's default view is a top-down 2D office with pixel-art bots (original art drawn in code). The rules that keep it honest:
+
+- **Placement is a pure function of journal state** (`officePlacements()` in `packages/shared/src/office.ts`): idle → lounge, planning → planning room, coding/researching/designing → own desk, reviewing → review table (or the Founder's door once the review produced an approval request), waiting with work in review → review table carrying the card, blocked → help desk, disabled → dimmed at its desk. No timers or randomness decide where a bot is.
+- **Speech bubbles are `message.sent` events** from the last few seconds. Desk screens light up only for an agent working at its desk; the help-desk beacon only when a task is blocked; envelopes by the door, stickies on the whiteboard and cards on the review table are counts of real records.
+- **Pause All freezes the scene** where it was, mid-walk included. Under reduced motion bots jump instead of walking.
+- **Data-driven:** desks are laid out from the agent registry; a new agent gets a desk and a bot.
+- The previous dashboard stays as **professional mode**, the quiet mode the requirements ask for.
+
+Evidence: placement rules VERIFIED by 6 tests; keyboard, freeze and axe VERIFIED by `npm run check:ui`; look and feel checked in screenshots only.
+
 ## Deferred on purpose
 
 - **Leases, heartbeats, multiple workers, retries with backoff:** Phase 3, when there is real external work to lease. Phase 1 has one in-process engine.

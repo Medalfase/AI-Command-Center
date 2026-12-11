@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
-import { checkMove, STATUS_LABEL, TASK_STATUSES } from '@acc/shared';
+import { agentFullName, checkMove, STATUS_LABEL, TASK_STATUSES } from '@acc/shared';
 import type { State, Task, TaskStatus } from '@acc/shared';
 import { AgentDot } from './Bot.tsx';
-import { EvidenceTag, SourceTag, STATUS_COLOR } from './ui.tsx';
+import { EvidenceTag, SourceTag, STATUS_COLOR, AgentName } from './ui.tsx';
 import { IconSearch } from './icons.tsx';
 import type { Command, CommandResult } from './api.ts';
 
@@ -92,7 +92,7 @@ function Card({ t, state, dragging, onDragStart, onDragEnd, onOpen }: {
       {t.status === 'blocked' && t.blockedReason && <p className="blocked-reason">{t.blockedReason}</p>}
       {t.status === 'in_progress' && <div className="meter thin"><span style={{ width: `${t.progress}%` }} /></div>}
       <div className="card-foot">
-        {a ? <span className="row-inline small"><AgentDot color={a.color} name={a.name} size={18} />{a.name}</span> : <span className="muted small">Unassigned</span>}
+        {a ? <span className="row-inline small"><AgentDot color={a.color} name={agentFullName(a)} size={18} /><AgentName agent={a} /></span> : <span className="muted small">Unassigned</span>}
         <span className="grow" />
         {labels.map((l) => <EvidenceTag key={l} label={l} />)}
         {t.requiresApproval && t.status !== 'completed' && <span className="tag tag-gate" title="Needs Founder approval to complete">GATED</span>}

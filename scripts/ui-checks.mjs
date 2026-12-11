@@ -2,7 +2,8 @@
 // starts its own server on a throwaway journal in a temp folder, and that server records
 // every command as "automated-check", never as the Founder. Checks:
 //   1. reduced motion: with prefers-reduced-motion emulated, no animation keeps running
-//   2. keyboard-only: reach every screen, open a card, move it, approve, search, all without a mouse
+//   2. keyboard-only: reach every screen, every office bot/room/door, open a card, move it, approve, search
+//      (plus: Pause All freezes the office)
 //   3. accessibility: axe-core on every screen in dark and light themes
 // Exits non-zero when a check fails. Usage: npm run check:ui (no dev server needed)
 import { readFileSync, writeFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
@@ -39,10 +40,10 @@ const api = async (path, body) => (await fetch(`${BASE}${path}`, body ? { method
 
 const b = await launch();
 const { send, evaluate, key } = b;
-const go = async (hash, { theme = 'dark', settle = 2500 } = {}) => {
+const go = async (hash, { theme = 'dark', settle = 2500, mode = 'lively' } = {}) => {
   await send('Page.navigate', { url: `${BASE}/#${hash}` });
   await sleep(500);
-  await evaluate(`localStorage.setItem('acc.theme','${theme}'); localStorage.setItem('acc.mode','lively'); location.reload()`);
+  await evaluate(`localStorage.setItem('acc.theme','${theme}'); localStorage.setItem('acc.mode','${mode}'); location.reload()`);
   await sleep(settle);
 };
 const tab = (shift = false) => key('Tab', 'Tab', 9, shift ? 8 : 0);
@@ -84,6 +85,38 @@ try {
   }
   await go('mission', { settle: 1500 });
   check('Pause All reachable by keyboard', (await tabTo('e => e.classList.contains("pause-btn")')) > 0);
+
+  // Virtual office: every bot and the Founder's door are real buttons.
+  await go('mission', { settle: 2000 });
+  const botCount = await evaluate(`document.querySelectorAll('.office-bot').length`);
+  const agentCount = (await api('/api/state')).state.agentOrder.length;
+  check('Office: one bot per registered agent', botCount === agentCount && botCount > 0, `${botCount} bots, ${agentCount} agents`);
+  // Real names first: every name tag starts with the real AI's name (nickname second).
+  const roster = (await api('/api/state')).state;
+  const tags = await evaluate(`JSON.stringify(Object.fromEntries([...document.querySelectorAll('.office-bot')].map(b => [b.dataset.bot, b.querySelector('.nametag').textContent])))`).then(JSON.parse);
+  const named = roster.agentOrder.every((id) => { const a = roster.agents[id]; return tags[id]?.startsWith(a.realName ?? a.name) && tags[id].includes(a.name); });
+  check('Office: name tags show the real AI name first, nickname second', named, roster.agentOrder.map((id) => tags[id]).join(' / '));
+  const nb = await tabTo(`e => e.classList.contains('bot-hit')`);
+  const botName = nb > 0 ? await evaluate(`document.activeElement.getAttribute('aria-label').split(',')[0]`) : '';
+  if (nb > 0) { await key('Enter', 'Enter', 13); await sleep(400); }
+  const panel = await evaluate(`document.querySelector('.office-side h3')?.dataset.agent ?? ''`);
+  check('Office: open a bot\'s panel with the keyboard', nb > 0 && panel === botName, `${nb} Tab presses, panel shows "${panel}"`);
+  const nr = await tabTo(`e => e.classList.contains('room-sign')`);
+  if (nr > 0) { await key('Enter', 'Enter', 13); await sleep(300); }
+  check('Office: rooms are reachable by keyboard', nr > 0 && (await evaluate(`!!document.querySelector('.room-sign[aria-pressed="true"]')`)));
+  const nd = await tabTo(`e => e.classList.contains('founder-door')`);
+  if (nd > 0) { await key('Enter', 'Enter', 13); await sleep(400); }
+  check("Office: the Founder's door opens the Inbox", nd > 0 && (await evaluate('location.hash')) === '#inbox');
+
+  // Pause All freezes every bot where it stands, mid-walk included.
+  await go('mission', { settle: 1500 });
+  await api('/api/commands', { type: 'pause_all', reason: 'UI office freeze check' });
+  await sleep(600);
+  const pos = `JSON.stringify([...document.querySelectorAll('.office-bot')].map(b => getComputedStyle(b).transform))`;
+  const p1 = await evaluate(pos); await sleep(2000); const p2 = await evaluate(pos);
+  const moving = await evaluate(`document.getAnimations().filter(a => a.playState === 'running' && a.effect?.target?.closest?.('.office')).length`);
+  check('Office: Pause All freezes the bots', p1 === p2 && moving === 0, `${moving} office animations running while paused`);
+  await api('/api/commands', { type: 'resume_all' });
 
   // Board: open a card and move it without drag and drop. The simulation is paused
   // (a normal Founder action) so the engine cannot move the card during the check.
@@ -144,10 +177,11 @@ try {
   // Contrast is judged on settled UI: cards that arrive live fade in over 0.35 s, and axe
   // would otherwise measure them half-transparent. Reduced motion makes entry instant.
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
-  const views = ['mission', 'board', 'inbox', 'history'];
+  const views = ['mission', 'mission:professional', 'board', 'inbox', 'history'];
   for (const theme of ['dark', 'light']) {
     for (const v of views) {
-      await go(v, { theme, settle: 2500 });
+      const [hash, mode = 'lively'] = v.split(':');
+      await go(hash, { theme, mode, settle: 2500 });
       await evaluate(AXE);
       const r = await evaluate(`axe.run(document, { resultTypes: ['violations'] }).then(r => r.violations.map(v => ({ id: v.id, impact: v.impact, help: v.help, nodes: v.nodes.length, sample: v.nodes.slice(0, 3).map(n => n.target.join(' ') + ' :: ' + (n.failureSummary || '').split('\\n').slice(1, 2).join(' ')) })))`);
       results.axe[`${theme}/${v}`] = r;

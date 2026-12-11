@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { Approval, State } from '@acc/shared';
 import { AgentDot } from './Bot.tsx';
-import { actorName } from '@acc/shared';
+import { agentFullName, actorName } from '@acc/shared';
 import { EvidenceTag, SourceTag, timeAgo } from './ui.tsx';
 import { IconCheck, IconX } from './icons.tsx';
 import type { Command, CommandResult } from './api.ts';
@@ -77,7 +77,7 @@ function ApprovalCard({ a, state, command, toast, openTask }: {
       <h2 className="approval-title">{a.title}</h2>
       <p className="approval-why">{a.rationale}</p>
       <div className="approval-meta">
-        <span className="row-inline small">{req ? <AgentDot color={req.color} name={req.name} size={18} /> : null}Requested by {actorName(state, a.requestedBy)}</span>
+        <span className="row-inline small">{req ? <AgentDot color={req.color} name={agentFullName(req)} size={18} /> : null}Requested by {actorName(state, a.requestedBy)}</span>
         {task && <button className="link small" onClick={() => openTask(task.id)}>Open task</button>}
         {task && <span className="row-inline">{[...new Set(task.evidence.map((e) => e.label))].map((l) => <EvidenceTag key={l} label={l} />)}</span>}
       </div>

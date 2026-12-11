@@ -1,8 +1,9 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { describeEvent, effectiveActor, STATUS_LABEL } from '@acc/shared';
-import type { JournalEvent, State, Task } from '@acc/shared';
-import { Bot, AgentDot } from './Bot.tsx';
-import { ACTIVITY_LABEL, ActorTag, SourceTag, STATUS_COLOR, timeAgo } from './ui.tsx';
+import { useEffect, useMemo, useState } from 'react';
+import { agentFullName, describeEvent, effectiveActor, STATUS_LABEL } from '@acc/shared';
+import type { JournalEvent, State } from '@acc/shared';
+import { AgentDot } from './Bot.tsx';
+import { Office } from './Office.tsx';
+import { ACTIVITY_LABEL, ActorTag, AgentName, SourceTag, STATUS_COLOR, timeAgo } from './ui.tsx';
 import { IconAlert, IconArrow, IconCheck, IconX } from './icons.tsx';
 import type { Command, CommandResult } from './api.ts';
 import type { View } from './App.tsx';
@@ -26,20 +27,25 @@ export function MissionControl({ state, recent, mode, go, command, toast, openTa
 
   return (
     <div className="mission">
-      <section className="stats" aria-label="At a glance">
-        <Stat tone="accent" label="Active" value={active.length} hint={`${tasks.filter((t) => t.status === 'in_progress').length} in progress · ${tasks.filter((t) => t.status === 'in_review').length} in review`} onClick={() => go('board')} />
-        <Stat tone="danger" label="Blocked" value={blocked.length} hint={blocked[0]?.blockedReason ?? 'Nothing blocked'} onClick={() => go('board')} />
-        <Stat tone="warn" label="Needs you" value={pending.length} hint={pending.length ? 'Approvals waiting' : 'Inbox clear'} onClick={() => go('inbox')} pulse={pending.length > 0} />
-        <Stat tone="ok" label="Completed" value={done.length} hint={done.length ? `Last: ${done.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0].title}` : 'None yet'} onClick={() => go('board')} />
-      </section>
-
-      <section className="panel floor-panel" aria-label="Agent floor">
-        <header className="panel-head">
-          <h2>The Floor</h2>
-          <span className="muted small">{state.agentOrder.filter((id) => state.agents[id].enabled).length} agents · poses follow real journal events</span>
-        </header>
-        {mode === 'lively' ? <Floor state={state} recent={recent} openTask={openTask} /> : <AgentList state={state} openTask={openTask} />}
-      </section>
+      {mode === 'lively' ? (
+        <Office state={state} recent={recent} go={go} command={command} toast={toast} openTask={openTask} />
+      ) : (
+        <>
+          <section className="stats" aria-label="At a glance">
+            <Stat tone="accent" label="Active" value={active.length} hint={`${tasks.filter((t) => t.status === 'in_progress').length} in progress · ${tasks.filter((t) => t.status === 'in_review').length} in review`} onClick={() => go('board')} />
+            <Stat tone="danger" label="Blocked" value={blocked.length} hint={blocked[0]?.blockedReason ?? 'Nothing blocked'} onClick={() => go('board')} />
+            <Stat tone="warn" label="Needs you" value={pending.length} hint={pending.length ? 'Approvals waiting' : 'Inbox clear'} onClick={() => go('inbox')} pulse={pending.length > 0} />
+            <Stat tone="ok" label="Completed" value={done.length} hint={done.length ? `Last: ${done.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0].title}` : 'None yet'} onClick={() => go('board')} />
+          </section>
+          <section className="panel floor-panel" aria-label="Agents">
+            <header className="panel-head">
+              <h2>Agents</h2>
+              <span className="muted small">{state.agentOrder.filter((id) => state.agents[id].enabled).length} agents · status from journal events</span>
+            </header>
+            <AgentList state={state} openTask={openTask} />
+          </section>
+        </>
+      )}
 
       <div className="mission-grid">
         <section className="panel stream-panel" aria-label="Activity stream">
@@ -117,72 +123,6 @@ function Stat({ label, value, hint, tone, onClick, pulse }: { label: string; val
   );
 }
 
-// ------------------------------------------------------------------ floor
-
-function Floor({ state, recent, openTask }: { state: State; recent: JournalEvent[]; openTask: (id: string) => void }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const stations = useRef(new Map<string, HTMLElement>());
-  const seen = useRef<number>(recent.at(-1)?.seq ?? 0);
-  const [packets, setPackets] = useState<{ key: number; x: number; y: number; dx: number; dy: number; color: string; label: string }[]>([]);
-
-  // Hand-off packets fly only when an artifact.handoff event arrives.
-  useLayoutEffect(() => {
-    const fresh = recent.filter((e) => e.seq > seen.current);
-    if (!fresh.length) return;
-    seen.current = fresh.at(-1)!.seq;
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const box = ref.current?.getBoundingClientRect();
-    if (!box) return;
-    const add = fresh.flatMap((e) => {
-      if (e.type !== 'artifact.handoff') return [];
-      const a = stations.current.get(e.payload.from)?.getBoundingClientRect();
-      const b = stations.current.get(e.payload.to)?.getBoundingClientRect();
-      if (!a || !b) return [];
-      const x = a.left + a.width / 2 - box.left, y = a.top + 40 - box.top;
-      return [{ key: e.seq, x, y, dx: b.left + b.width / 2 - box.left - x, dy: b.top + 40 - box.top - y, color: state.agents[e.payload.from]?.color ?? '#fff', label: e.payload.artifact }];
-    });
-    if (add.length) {
-      setPackets((p) => [...p, ...add]);
-      setTimeout(() => setPackets((p) => p.filter((x) => !add.includes(x))), 1500);
-    }
-  }, [recent, state.agents]);
-
-  return (
-    <div className="floor" ref={ref}>
-      {state.agentOrder.map((id) => {
-        const a = state.agents[id];
-        const p = state.presence[id];
-        const task: Task | undefined = p?.taskId ? state.tasks[p.taskId] : undefined;
-        const act = state.paused ? 'paused' : a.enabled ? p?.activity ?? 'idle' : 'idle';
-        return (
-          <article key={id} className={`station ${a.enabled ? '' : 'disabled'}`} data-activity={act} style={{ ['--c' as string]: a.color }}
-            ref={(el) => { if (el) stations.current.set(id, el); else stations.current.delete(id); }}>
-            <div className="station-glow" />
-            <Bot size={92} color={a.color} activity={p?.activity ?? 'idle'} paused={state.paused} label={`${a.name}, ${ACTIVITY_LABEL[act]}`} />
-            <div className="station-desk" />
-            <div className="station-info">
-              <div className="station-name"><span className="strong">{a.name}</span><SourceTag source={a.source} compact /></div>
-              <div className="muted small">{a.roleLabel}</div>
-              <div className="station-activity" key={act + (p?.since ?? '')}>
-                <span className="activity-dot" />{a.enabled ? ACTIVITY_LABEL[act] : 'Disabled'}
-              </div>
-              {task && act !== 'idle' ? (
-                <button className="station-task clamp-1" onClick={() => openTask(task.id)} title={task.title}>{task.title}</button>
-              ) : <div className="station-task muted">No assignment</div>}
-              {task?.status === 'in_progress' && <div className="meter thin"><span style={{ width: `${task.progress}%` }} /></div>}
-            </div>
-          </article>
-        );
-      })}
-      {packets.map((p) => (
-        <div key={p.key} className="packet" style={{ left: p.x, top: p.y, ['--dx' as string]: `${p.dx}px`, ['--dy' as string]: `${p.dy}px`, ['--c' as string]: p.color }} aria-hidden>
-          <span className="packet-label">{p.label}</span>
-        </div>
-      ))}
-    </div>
-  );
-}
-
 function AgentList({ state, openTask }: { state: State; openTask: (id: string) => void }) {
   return (
     <ul className="agent-list">
@@ -193,8 +133,8 @@ function AgentList({ state, openTask }: { state: State; openTask: (id: string) =
         const task = p?.taskId ? state.tasks[p.taskId] : undefined;
         return (
           <li key={id} data-activity={act}>
-            <AgentDot color={a.color} name={a.name} />
-            <span className="strong">{a.name}</span>
+            <AgentDot color={a.color} name={agentFullName(a)} />
+            <AgentName agent={a} />
             <span className="muted small hide-sm">{a.roleLabel}</span>
             <span className="activity-chip"><span className="activity-dot" />{ACTIVITY_LABEL[act]}</span>
             {task && act !== 'idle' ? <button className="link clamp-1 grow" onClick={() => openTask(task.id)}>{task.title}</button> : <span className="grow" />}
@@ -225,10 +165,10 @@ function ActivityStream({ state, recent }: { state: State; recent: JournalEvent[
         const text = e.type === 'message.sent' ? e.payload.message.text : describeEvent(state, e);
         return (
           <li key={e.seq} className={`stream-item ${important ? 'important' : ''} type-${e.type.replace('.', '-')}`} data-to={e.type === 'task.moved' ? e.payload.to : undefined}>
-            {agent ? <AgentDot color={agent.color} name={agent.name} size={26} /> : <span className={`agent-dot sys ${actor === 'founder' ? 'founder' : ''}`} style={{ width: 26, height: 26 }}>{actor === 'founder' ? 'G' : '•'}</span>}
+            {agent ? <AgentDot color={agent.color} name={agentFullName(agent)} size={26} /> : <span className={`agent-dot sys ${actor === 'founder' ? 'founder' : ''}`} style={{ width: 26, height: 26 }}>{actor === 'founder' ? 'G' : '•'}</span>}
             <div className="grow">
               <div className="stream-meta">
-                <span className="strong">{agent?.name ?? (actor === 'founder' ? 'You' : actor === 'automated-check' ? 'Automated check' : 'System')}</span>
+                {agent ? <AgentName agent={agent} /> : <span className="strong">{actor === 'founder' ? 'You' : actor === 'automated-check' ? 'Automated check' : 'System'}</span>}
                 <ActorTag actor={actor} corrected={!!state.annotations?.[e.seq]} />
                 {e.type === 'task.moved' && e.payload.to === 'blocked' && <IconAlert width={13} className="t-danger" />}
                 <span className="muted small">{timeAgo(e.ts)}</span>
@@ -266,7 +206,7 @@ function UsagePanel({ state }: { state: State }) {
             const u = state.usage[id];
             return (
               <tr key={id}>
-                <td><span className="row-inline"><AgentDot color={a.color} name={a.name} size={18} />{a.name}</span></td>
+                <td><span className="row-inline"><AgentDot color={a.color} name={agentFullName(a)} size={18} /><AgentName agent={a} /></span></td>
                 <td className="num">{u?.requests ?? 0}</td>
                 <td>{u?.tokens == null ? <span className="unknown" title="Not reported">n/a</span> : u.tokens.toLocaleString()}</td>
                 <td>{a.quota.kind === 'unknown' ? <span className="unknown" title="The provider does not report this quota">UNKNOWN</span> : `${a.quota.value} ${a.quota.unit}`}</td>

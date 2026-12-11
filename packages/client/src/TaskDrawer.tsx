@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { checkMove, describeEvent, STATUS_LABEL, TASK_STATUSES } from '@acc/shared';
+import { agentFullName, checkMove, describeEvent, STATUS_LABEL, TASK_STATUSES } from '@acc/shared';
 import type { JournalEvent, State } from '@acc/shared';
 import { AgentDot } from './Bot.tsx';
-import { clock, EvidenceTag, SourceTag, STATUS_COLOR } from './ui.tsx';
+import { clock, EvidenceTag, SourceTag, STATUS_COLOR, AgentName } from './ui.tsx';
 import { IconX } from './icons.tsx';
 import { searchEvents, type Command, type CommandResult } from './api.ts';
 
@@ -56,8 +56,8 @@ export function TaskDrawer({ state, taskId, onClose, command, toast }: {
         {t.blockedReason && t.status === 'blocked' && <p className="blocked-reason">{t.blockedReason}</p>}
 
         <dl className="facts">
-          <dt>Assignee</dt><dd>{assignee ? <span className="row-inline"><AgentDot color={assignee.color} name={assignee.name} size={18} />{assignee.name}</span> : 'Unassigned'}</dd>
-          <dt>Reviewer</dt><dd>{reviewer ? <span className="row-inline"><AgentDot color={reviewer.color} name={reviewer.name} size={18} />{reviewer.name}</span> : '—'}</dd>
+          <dt>Assignee</dt><dd>{assignee ? <span className="row-inline"><AgentDot color={assignee.color} name={agentFullName(assignee)} size={18} /><AgentName agent={assignee} /></span> : 'Unassigned'}</dd>
+          <dt>Reviewer</dt><dd>{reviewer ? <span className="row-inline"><AgentDot color={reviewer.color} name={agentFullName(reviewer)} size={18} /><AgentName agent={reviewer} /></span> : '—'}</dd>
           <dt>Priority</dt><dd className="cap">{t.priority}</dd>
           <dt>Approval</dt><dd>{t.requiresApproval ? 'Founder approval required to complete' : 'Not required'}</dd>
           <dt>ID</dt><dd className="mono">{t.id}</dd>
