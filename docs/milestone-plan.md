@@ -32,6 +32,7 @@ Status legend: ✅ done · 🟡 in progress · ⬜ not started. Every gate below
 - Obsidian: a new Command Center vault. Read-only links to Music Central Intelligence once its location and rules are approved.
 
 ## M4 — Phase 3 controlled live pilot (needs approvals per session)
+- Plan written 2026-12-11, awaiting the Founder: [live-pilot-plan.md](live-pilot-plan.md). Proposed first agent: Gemini through the official Antigravity CLI on the Founder's Gemini Pro plan, $0 with overages off.
 - First live adapter: one provider through an **officially supported** path chosen from the capability matrix.
 - Each background session is a `background_session` approval. Usage is observed, not inferred. Leases, heartbeats, retries and stall detection land here.
 
