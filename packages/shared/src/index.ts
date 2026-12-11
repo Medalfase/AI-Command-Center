@@ -6,3 +6,4 @@ export * from './office.ts';
 export * from './knowledge.ts';
 export * from './commands.ts';
 export * from './github.ts';
+export * from './live.ts';

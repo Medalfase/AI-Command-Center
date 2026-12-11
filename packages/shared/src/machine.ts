@@ -1,5 +1,6 @@
 // Task state machine and command validation. The server validates every event
 // with these rules before it is journaled; the client uses them to pre-check drags.
+import { checkLiveStart, LIVE_LIMITS, runningSessionFor } from './live.ts';
 import type { Actor, AgentHealth, AgentScope, ApprovalKind, EventDraft, State, TaskStatus, WorkKind } from './types.ts';
 
 export const TRANSITIONS: Record<TaskStatus, readonly TaskStatus[]> = {
@@ -102,8 +103,9 @@ export function healthOf(state: State, agentId: string): AgentHealth {
   if (!a.enabled) return 'DISCONNECTED';
   if (state.paused) return 'PAUSED';
   if (state.stalled?.[agentId]) return 'STALLED';
-  // A live agent would need an adapter that reports on it; none exists yet.
-  if (a.source === 'live' || !state.lastSeen?.[agentId]) return 'UNKNOWN';
+  // A live agent is ACTIVE only while an approved session is observed running.
+  if (a.source === 'live') return runningSessionFor(state, agentId) ? 'ACTIVE' : state.lastSeen?.[agentId] ? 'WAITING' : 'UNKNOWN';
+  if (!state.lastSeen?.[agentId]) return 'UNKNOWN';
   return WORKING.includes(state.presence[agentId]?.activity ?? 'idle') ? 'ACTIVE' : 'WAITING';
 }
 
@@ -246,6 +248,8 @@ export function validate(state: State, e: EventDraft): string | null {
     if (!agent.enabled) return `${agent.name} is disabled`;
     if (state.paused) return 'Paused: agents cannot act while Pause All is on';
     if (agent.source !== e.source) return 'Event source does not match the agent’s source';
+    // A live agent can only act inside a session the Founder approved, while it runs.
+    if (agent.source === 'live' && !runningSessionFor(state, agentId)) return `${agent.name} can only act during a live session the Founder approved`;
   }
 
   if (agentId) {
@@ -282,6 +286,18 @@ export function validate(state: State, e: EventDraft): string | null {
         const bad = checkScope(state, ap.scopeChange.agentId, ap.scopeChange.scope);
         if (bad) return bad;
       }
+      if (ap.liveSession) {
+        const ls = ap.liveSession;
+        if (ap.kind !== 'background_session') return 'A live session is requested as a background session approval';
+        if (!isFounderControl(e.actor)) return 'Only the Founder writes and requests a live session';
+        if (state.agents[ls.agentId]?.source !== 'live') return 'Only a live agent can run a live session';
+        if (ls.runs !== 1) return 'One approval is one run';
+        if (!(ls.timeLimitSec > 0 && ls.timeLimitSec <= LIVE_LIMITS.timeLimitSec)) return `The time limit is at most ${LIVE_LIMITS.timeLimitSec / 60} minutes`;
+        if (!ls.prompt.trim() || ls.prompt.length > LIVE_LIMITS.promptChars) return `The prompt must be 1 to ${LIVE_LIMITS.promptChars} characters`;
+        const t = ap.taskId ? state.tasks[ap.taskId] : undefined;
+        if (!t) return 'A live session needs a task';
+        if (t.source !== 'live') return 'A live session can only work on a task the Founder created';
+      }
       return null;
     }
     case 'evidence.added': {
@@ -301,6 +317,7 @@ export function validate(state: State, e: EventDraft): string | null {
     }
     case 'usage.recorded': {
       const cost = e.payload.costUsd;
+      if (cost > 0 && state.agents[e.payload.agentId]?.source === 'live') return 'Refused: the live pilot is $0, so a live agent can never record a cost';
       if (cost > 0 && state.spentUsd + cost > spendCeiling(state) + 1e-9) {
         return `Refused: $${cost.toFixed(4)} would exceed the approved spending ceiling of $${spendCeiling(state).toFixed(2)}`;
       }
@@ -359,6 +376,24 @@ export function validate(state: State, e: EventDraft): string | null {
     case 'backup.created':
       if (!isFounderControl(e.actor)) return 'Only the Founder makes backups';
       return null;
+    case 'live.session_started': {
+      if (e.actor !== 'system' || e.source !== 'live') return 'Only the system starts a live session';
+      const ls = e.payload.session;
+      if (state.liveSessions?.[ls.id]) return 'Duplicate session id';
+      const why = checkLiveStart(state, ls.approvalId, ls.day);
+      if (why) return why;
+      const a = state.approvals[ls.approvalId];
+      if (a.liveSession!.agentId !== ls.agentId || a.taskId !== ls.taskId) return 'The session does not match what the Founder approved';
+      if (ls.usageBefore.status === 'exhausted') return 'The provider reports the quota is used up: wait for it to reset';
+      return null;
+    }
+    case 'live.session_finished': {
+      if (e.actor !== 'system' || e.source !== 'live') return 'Only the system records how a live session ended';
+      const ls = state.liveSessions?.[e.payload.sessionId];
+      if (!ls) return 'Unknown session';
+      if (ls.status !== 'running') return 'That session has already ended';
+      return null;
+    }
     case 'journal.annotated':
       if (e.actor !== 'system') return 'Only the system can append journal corrections';
       if (!e.payload.seqs.length || e.payload.seqs.some((n) => !Number.isInteger(n) || n < 1 || n > state.seq)) return 'Corrections must point at existing events';

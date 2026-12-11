@@ -160,12 +160,54 @@ export interface Approval {
   amountUsd?: number;
   /** For 'permission' approvals: the scope the agent asks for. Applied only if the Founder approves. */
   scopeChange?: { agentId: string; scope: AgentScope };
+  /** For a live AI session (kind 'background_session'): exactly what will run. One approval = one run. */
+  liveSession?: LiveSessionRequest;
   requestedBy: Actor;
   requestedAt: string;
   status: 'pending' | 'approved' | 'rejected';
   resolvedAt?: string;
   note?: string;
   source: Source;
+}
+
+/** What the Founder approves before a live AI session runs (see docs/adr/0005-live-adapter.md). */
+export interface LiveSessionRequest {
+  agentId: string;
+  /** The Founder's own text, sent as-is. Checked by the privacy guard before it can be requested or run. */
+  prompt: string;
+  timeLimitSec: number;
+  /** Always 1: a second run needs a new approval. */
+  runs: 1;
+}
+
+/** Provider-reported quota, read before and after a session. 'unknown' when it could not be read. */
+export interface UsageReading {
+  status: 'reported' | 'exhausted' | 'unknown';
+  /** Short plain summary, e.g. "62% left, resets 18:00". Never contains account data. */
+  summary: string;
+  /** Credits the provider says were used, when it reports them. Anything above 0 stops the pilot. */
+  creditsUsed?: number;
+}
+
+export type LiveOutcome = 'completed' | 'failed' | 'timeout' | 'stopped' | 'alert';
+
+export interface LiveSession {
+  id: string;
+  agentId: string;
+  taskId: string;
+  approvalId: string;
+  startedAt: string;
+  /** Calendar day the session started (YYYY-MM-DD, server local time), for the daily cap. */
+  day: string;
+  usageBefore: UsageReading;
+  status: 'running' | LiveOutcome;
+  finishedAt?: string;
+  exitCode?: number | null;
+  durationMs?: number;
+  reason?: string;
+  usageAfter?: UsageReading;
+  /** Folder (git-ignored) holding the prompt, transcript and usage readings. */
+  evidenceDir: string;
 }
 
 export interface Message {
@@ -222,6 +264,10 @@ interface EventPayloads {
   'knowledge.access': { sourceId: string; sourceName: string; access: 'none' | 'preview' | 'read' };
   /** The Founder connects or revokes a GitHub repository (read-only). Only the name is journaled, never repository content. */
   'github.repo_access': { repo: string; access: 'none' | 'read' };
+  /** The system started an approved live AI session. Only ever with an approved, unused approval. */
+  'live.session_started': { session: Omit<LiveSession, 'status' | 'finishedAt' | 'exitCode' | 'durationMs' | 'reason' | 'usageAfter'> };
+  /** The system observed a live session end (normally, failed, timed out, stopped by the Founder or Pause All, or stopped on an alert). */
+  'live.session_finished': { sessionId: string; outcome: LiveOutcome; exitCode: number | null; durationMs: number; reason: string; usageAfter: UsageReading };
 }
 
 export type EventType = keyof EventPayloads;
@@ -275,4 +321,7 @@ export interface State {
   knowledgeAccess: Record<string, { access: 'none' | 'preview' | 'read'; at: string; by: Actor }>;
   /** Founder decisions about GitHub repositories, by owner/name (latest wins). Missing = not connected. */
   repoAccess: Record<string, { access: 'none' | 'read'; at: string; by: Actor }>;
+  /** Live AI sessions, by id, in start order. */
+  liveSessions: Record<string, LiveSession>;
+  liveSessionOrder: string[];
 }

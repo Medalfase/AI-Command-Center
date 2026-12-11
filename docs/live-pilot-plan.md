@@ -1,6 +1,6 @@
 # Plan: the first live agent (Phase 3 pilot)
 
-**Status:** PROPOSAL for the Founder's approval. Nothing in this plan has been started.
+**Status:** Approved. Step 2 is built (adapter, switched off, fake CLI only; see [ADR 0005](adr/0005-live-adapter.md)). No live session has run.
 **Author:** Claude, Chief Developer · **Date:** 2026-12-11 · **Builds on:** [provider capability matrix](provider-capability-matrix.md), ADRs 0001 to 0004.
 
 No API key was created, no account was signed up for, no CLI was installed, and no live session was started while writing this. Every price or rule below comes from an official page read on **2026-12-11** (sources at the end). Anything not confirmed there is marked **TO VERIFY**.

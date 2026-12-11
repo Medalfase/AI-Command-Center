@@ -18,4 +18,8 @@ export type Command =
   | { type: 'add_evidence'; taskId: string; label: 'DOCUMENTED ONLY' | 'UNTESTED'; summary: string }
   | { type: 'set_agent_scope'; agentId: string; scope: AgentScope }
   | { type: 'set_knowledge_access'; sourceId: string; access: 'none' | 'preview' | 'read' }
-  | { type: 'set_repo_access'; repo: string; access: 'none' | 'read' };
+  | { type: 'set_repo_access'; repo: string; access: 'none' | 'read' }
+  /** Ask for one live AI session on a task, with the Founder's own prompt. Runs only after the Founder approves it. */
+  | { type: 'request_live_session'; taskId: string; prompt: string }
+  /** Stop the live session that is running now. */
+  | { type: 'stop_live_session' };

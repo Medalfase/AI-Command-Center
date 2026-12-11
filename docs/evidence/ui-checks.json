@@ -1,9 +1,9 @@
 {
-  "ranAt": "2026-12-11T14:15:44.413Z",
+  "ranAt": "2026-12-11T14:35:33.651Z",
   "journal": "throwaway (temp folder, deleted after the run)",
   "commandActor": "automated-check",
   "reducedMotion": {
-    "runningAnimationsNormal": 64,
+    "runningAnimationsNormal": 62,
     "runningAnimationsReduced": 0,
     "mediaQueryMatched": true
   },
@@ -86,7 +86,7 @@
     {
       "name": "Office: the watchdog notices a stalled agent and it waits at the help desk",
       "ok": true,
-      "detail": "Claude (Forge), Chief Developer, Stalled, Help desk (blocked or stalled): Hero section redesign. Show details"
+      "detail": "Claude (Forge), Chief Developer, Stalled, Help desk (blocked or stalled): Prototype waveform renderer. Show details"
     },
     {
       "name": "Office: the Founder's door opens the Inbox",
@@ -101,7 +101,7 @@
     {
       "name": "Office: give a bot a job with the keyboard (New task dialog, assignee preset)",
       "ok": true,
-      "detail": "T-1389EB → designer, planned"
+      "detail": "T-4402D6 → designer, planned"
     },
     {
       "name": "New task is journaled as the check harness (the Founder in real use), source live",
@@ -226,7 +226,7 @@
     {
       "name": "History: search the journal by keyboard",
       "ok": true,
-      "detail": "84 rows"
+      "detail": "85 rows"
     },
     {
       "name": "Settings: change an agent's permissions by keyboard; journaled as automated-check",
@@ -241,7 +241,7 @@
     {
       "name": "Settings: back up by keyboard; the file is in the data folder and the backup is journaled",
       "ok": true,
-      "detail": "backup-2026-12-11T14-17-33-163Z.json"
+      "detail": "backup-2026-12-11T14-37-23-070Z.json"
     },
     {
       "name": "Usage: $0 spent, hard $0 ceiling, every quota UNKNOWN, counts by type shown",
@@ -251,7 +251,7 @@
     {
       "name": "Workplace: open an agent's conversation by keyboard; every message is labeled SIMULATION",
       "ok": true,
-      "detail": "{\"title\":\"ChatGPT (Atlas)\",\"msgs\":83,\"sim\":83}"
+      "detail": "{\"title\":\"ChatGPT (Atlas)\",\"msgs\":94,\"sim\":94}"
     },
     {
       "name": "Focused controls show a visible focus ring",
