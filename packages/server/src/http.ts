@@ -41,7 +41,8 @@ export function createApp(store: Store, engine: SimulationEngine | undefined, st
       }
       if (url.pathname === '/api/stream' && req.method === 'GET') {
         res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' });
-        const after = Number(url.searchParams.get('after') ?? req.headers['last-event-id'] ?? store.state.seq);
+        res.write(': connected\n\n'); // flush headers so the client knows the stream is open
+        const after = Number(req.headers['last-event-id'] ?? url.searchParams.get('after') ?? store.state.seq);
         for (const e of store.journal.since(after)) res.write(`id: ${e.seq}\ndata: ${JSON.stringify(e)}\n\n`);
         const unsub = store.subscribe((e) => res.write(`id: ${e.seq}\ndata: ${JSON.stringify(e)}\n\n`));
         const ping = setInterval(() => res.write(`: ping\n\n`), 15_000);

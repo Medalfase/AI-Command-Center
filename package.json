@@ -4,8 +4,14 @@
   "version": "0.1.0",
   "description": "Founder-controlled AI Command Center: Phase 1 local simulation",
   "type": "module",
-  "workspaces": ["packages/shared", "packages/server", "packages/client"],
-  "engines": { "node": ">=23.6" },
+  "workspaces": [
+    "packages/shared",
+    "packages/server",
+    "packages/client"
+  ],
+  "engines": {
+    "node": ">=23.6"
+  },
   "scripts": {
     "dev": "node scripts/dev.mjs",
     "server": "npm run start -w @acc/server",
@@ -15,6 +21,7 @@
     "typecheck": "tsc -p packages/client/tsconfig.json --noEmit && tsc -p packages/server/tsconfig.json --noEmit"
   },
   "devDependencies": {
+    "@types/node": "^26.6.12",
     "typescript": "^5.7.0"
   }
 }

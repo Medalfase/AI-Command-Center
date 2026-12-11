@@ -1,5 +1,6 @@
 // Founder commands → validated journal events. Each returns a DispatchResult;
-// a refused command never touches the journal.
+// a refused command never touches the journal. Founder actions are real actions,
+// so their events carry source "live" even when they act on simulated tasks.
 import { randomUUID } from 'node:crypto';
 import type { EventDraft, TaskStatus } from '@acc/shared';
 import { TASK_STATUSES } from '@acc/shared';
@@ -23,7 +24,7 @@ export function runCommand(store: Store, cmd: Command): DispatchResult {
       if (!task) return fail('Unknown task');
       if (!TASK_STATUSES.includes(cmd.to)) return fail('Unknown column');
       return store.dispatch([
-        { type: 'task.moved', source: task.source, actor: 'founder', payload: { taskId: task.id, from: task.status, to: cmd.to, reason: cmd.to === 'blocked' ? 'Blocked by the Founder' : undefined } },
+        { type: 'task.moved', source: 'live', actor: 'founder', payload: { taskId: task.id, from: task.status, to: cmd.to, reason: cmd.to === 'blocked' ? 'Blocked by the Founder' : undefined } },
       ]);
     }
     case 'resolve_approval': {
@@ -31,18 +32,18 @@ export function runCommand(store: Store, cmd: Command): DispatchResult {
       if (!a) return fail('Unknown approval');
       if (cmd.decision !== 'approved' && cmd.decision !== 'rejected') return fail('Decision must be approved or rejected');
       const drafts: EventDraft[] = [
-        { type: 'approval.resolved', source: a.source, actor: 'founder', payload: { approvalId: a.id, decision: cmd.decision, note: cmd.note } },
+        { type: 'approval.resolved', source: 'live', actor: 'founder', payload: { approvalId: a.id, decision: cmd.decision, note: cmd.note } },
       ];
       const task = a.taskId ? s.tasks[a.taskId] : undefined;
       if (task && a.kind === 'task_completion' && task.status === 'awaiting_approval') {
         drafts.push({
-          type: 'task.moved', source: task.source, actor: 'founder',
+          type: 'task.moved', source: 'live', actor: 'founder',
           payload: cmd.decision === 'approved'
             ? { taskId: task.id, from: 'awaiting_approval', to: 'completed' }
             : { taskId: task.id, from: 'awaiting_approval', to: 'in_progress', reason: cmd.note || 'Changes requested by the Founder' },
         });
         if (cmd.decision === 'rejected') {
-          drafts.push({ type: 'task.progress', source: task.source, actor: 'founder', payload: { taskId: task.id, progress: 60 } });
+          drafts.push({ type: 'task.progress', source: 'live', actor: 'founder', payload: { taskId: task.id, progress: 60 } });
         }
       }
       return store.dispatch(drafts);
@@ -56,7 +57,7 @@ export function runCommand(store: Store, cmd: Command): DispatchResult {
     case 'set_agent_enabled': {
       const a = s.agents[cmd.agentId];
       if (!a) return fail('Unknown agent');
-      return store.dispatch([{ type: 'agent.enabled', source: a.source, actor: 'founder', payload: { agentId: a.id, enabled: !!cmd.enabled } }]);
+      return store.dispatch([{ type: 'agent.enabled', source: 'live', actor: 'founder', payload: { agentId: a.id, enabled: !!cmd.enabled } }]);
     }
     case 'message_team': {
       const text = String(cmd.text ?? '').trim().slice(0, 1000);

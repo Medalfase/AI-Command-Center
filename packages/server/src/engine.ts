@@ -171,8 +171,9 @@ export class SimulationEngine {
       }
       // Replenish the backlog so the demo keeps flowing
       const open = tasks.filter((t) => t.status === 'backlog' || t.status === 'planned').length;
-      const active = tasks.filter((t) => !['completed', 'backlog'].includes(t.status)).length;
-      if (open < 2 && active < 7 && this.#pool.length) {
+      // Work waiting on the Founder does not stop the team from picking up new work.
+      const active = tasks.filter((t) => ['in_progress', 'in_review', 'blocked'].includes(t.status)).length;
+      if (open < 2 && active < 5 && this.#pool.length) {
         out.push({ weight: 1, agents: [planner.id], drafts: () => this.#replenish(tasks, planner) });
       }
     }
@@ -279,7 +280,10 @@ export class SimulationEngine {
   }
 
   #replenish(tasks: Task[], planner: Agent): EventDraft[] {
-    const tmpl = this.#pool[tasks.length % this.#pool.length];
+    // Pick the next template, numbering repeats so two cards never share a title.
+    const base = this.#pool[tasks.length % this.#pool.length];
+    const round = tasks.filter((t) => t.title === base.title || t.title.startsWith(`${base.title} · pass `)).length;
+    const tmpl = round ? { ...base, title: `${base.title} · pass ${round + 1}` } : base;
     return [taskDraft(tmpl, `agent:${planner.id}`), this.#msg(planner, `Added “${tmpl.title}” to the backlog (inside an approved project).`)];
   }
 }

@@ -47,7 +47,7 @@ export class Journal {
   }
 
   since(seq = 0): JournalEvent[] {
-    return (this.#since.all(seq) as Row[]).map(toEvent);
+    return (this.#since.all(seq) as unknown as Row[]).map(toEvent);
   }
 
   count(): number {
@@ -68,7 +68,7 @@ export class Journal {
     if (opts.before) { where.push('seq < ?'); args.push(opts.before); }
     const limit = Math.min(Math.max(opts.limit ?? 100, 1), 500);
     const sql = `SELECT * FROM events ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY seq DESC LIMIT ${limit}`;
-    return (this.db.prepare(sql).all(...args) as Row[]).map(toEvent);
+    return (this.db.prepare(sql).all(...args) as unknown as Row[]).map(toEvent);
   }
 
   close() { this.db.close(); }
