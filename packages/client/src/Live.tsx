@@ -46,7 +46,21 @@ export function LivePanel({ state, taskId, command, toast }: { state: State; tas
       {live?.mode !== 'antigravity' ? (
         <p className="muted small">Live AI is switched off. Nothing is sent to Gemini.</p>
       ) : pending ? (
-        <p className="muted small">Waiting for your approval in the Inbox.</p>
+        <div className="live-pending">
+          <LiveRequest a={pending} />
+          <div className="approval-actions">
+            <button className="btn btn-ok" disabled={busy} onClick={async () => {
+              setBusy(true);
+              const r = await command({ type: 'resolve_approval', approvalId: pending.id, decision: 'approved' });
+              setBusy(false);
+              toast(r.ok ? 'Approved. Gemini is running once.' : r.error, r.ok ? 'ok' : 'error');
+            }}>Approve and run once</button>
+            <button className="btn btn-ghost" disabled={busy} onClick={async () => {
+              const r = await command({ type: 'resolve_approval', approvalId: pending.id, decision: 'rejected', note: 'Cancelled by the Founder before it ran' });
+              toast(r.ok ? 'Cancelled. Nothing was sent.' : r.error, r.ok ? 'ok' : 'error');
+            }}>Cancel</button>
+          </div>
+        </div>
       ) : canAsk && !running ? (
         <form className="live-form" onSubmit={async (e) => {
           e.preventDefault();
@@ -57,7 +71,8 @@ export function LivePanel({ state, taskId, command, toast }: { state: State; tas
           toast(r.ok ? 'Request sent to your Inbox. Nothing runs until you approve it.' : r.error, r.ok ? 'ok' : 'error');
         }}>
           <label className="small" htmlFor="live-prompt">What should Gemini do? Your own words and public information only.</label>
-          <textarea id="live-prompt" rows={3} maxLength={LIVE_LIMITS.promptChars} value={prompt} onChange={(e) => setPrompt(e.target.value)} />
+          <textarea id="live-prompt" rows={5} placeholder="Paste or type here"
+            ref={(el) => { if (el && location.hash.startsWith('#task=') && !el.dataset.shown) { el.dataset.shown = '1'; el.scrollIntoView({ block: 'center' }); el.focus({ preventScroll: true }); } }} maxLength={LIVE_LIMITS.promptChars} value={prompt} onChange={(e) => setPrompt(e.target.value)} />
           <p className="muted tiny">One run, up to {LIVE_LIMITS.timeLimitSec / 60} minutes, $0. Today {live.sessionsToday}/{LIVE_LIMITS.perDay}, pilot {live.sessionsTotal}/{LIVE_LIMITS.pilotTotal}.</p>
           <button className="btn" type="submit" disabled={busy || !prompt.trim()}>Ask for approval</button>
         </form>
