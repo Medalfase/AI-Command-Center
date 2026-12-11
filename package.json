@@ -1,0 +1,20 @@
+{
+  "name": "ai-command-center",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Founder-controlled AI Command Center: Phase 1 local simulation",
+  "type": "module",
+  "workspaces": ["packages/shared", "packages/server", "packages/client"],
+  "engines": { "node": ">=23.6" },
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "server": "npm run start -w @acc/server",
+    "client": "npm run dev -w @acc/client",
+    "build": "npm run build -w @acc/client",
+    "test": "node --test --test-reporter=spec packages/server/test/*.test.ts",
+    "typecheck": "tsc -p packages/client/tsconfig.json --noEmit && tsc -p packages/server/tsconfig.json --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.0"
+  }
+}

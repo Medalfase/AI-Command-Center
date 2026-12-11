@@ -1,0 +1,22 @@
+[
+  {
+    "id": "director", "name": "Atlas", "provider": "Simulation", "roleLabel": "Executive Director",
+    "capabilities": ["plan", "review"], "color": "#7C8CFF",
+    "limitations": ["Simulated stand-in for the Executive Director role (ChatGPT). Not connected to any provider."]
+  },
+  {
+    "id": "developer", "name": "Forge", "provider": "Simulation", "roleLabel": "Chief Developer",
+    "capabilities": ["code", "design"], "color": "#3DD68C",
+    "limitations": ["Simulated stand-in for the Chief Developer role (Claude). Not connected to any provider."]
+  },
+  {
+    "id": "researcher", "name": "Lumen", "provider": "Simulation", "roleLabel": "Research & Review",
+    "capabilities": ["research", "review"], "color": "#F5B544",
+    "limitations": ["Simulated stand-in for the Research & Review role (Gemini). Not connected to any provider."]
+  },
+  {
+    "id": "designer", "name": "Prism", "provider": "Simulation", "roleLabel": "UI Specialist",
+    "capabilities": ["design", "code"], "color": "#FF7AC6",
+    "limitations": ["Extra simulated agent showing the roster is data-driven, not fixed at three."]
+  }
+]

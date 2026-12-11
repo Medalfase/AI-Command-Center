@@ -1,0 +1,73 @@
+// Minimal HTTP API: state snapshot, journal search, SSE stream, commands.
+// Binds to localhost only (see ADR 0001: no remote access without an auth design).
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { extname, join, normalize } from 'node:path';
+import type { Store } from './store.ts';
+import { runCommand, type Command } from './commands.ts';
+import type { SimulationEngine } from './engine.ts';
+
+const MIME: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png' };
+
+export function createApp(store: Store, engine: SimulationEngine | undefined, staticDir?: string) {
+  const json = (res: ServerResponse, code: number, body: unknown) => {
+    res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+    res.end(JSON.stringify(body));
+  };
+
+  const readBody = (req: IncomingMessage) =>
+    new Promise<string>((resolve, reject) => {
+      let data = '';
+      req.on('data', (c) => { data += c; if (data.length > 64_000) { reject(new Error('too large')); req.destroy(); } });
+      req.on('end', () => resolve(data));
+      req.on('error', reject);
+    });
+
+  return createServer(async (req, res) => {
+    const url = new URL(req.url ?? '/', 'http://localhost');
+    try {
+      if (url.pathname === '/api/state' && req.method === 'GET') {
+        return json(res, 200, { state: store.state, engine: { running: engine?.running ?? false, tickMs: engine?.tickMs } });
+      }
+      if (url.pathname === '/api/events' && req.method === 'GET') {
+        const p = url.searchParams;
+        return json(res, 200, {
+          events: store.journal.search({
+            q: p.get('q') ?? undefined, type: p.get('type') ?? undefined, source: p.get('source') ?? undefined,
+            before: p.get('before') ? Number(p.get('before')) : undefined, limit: p.get('limit') ? Number(p.get('limit')) : 100,
+          }),
+          total: store.journal.count(),
+        });
+      }
+      if (url.pathname === '/api/stream' && req.method === 'GET') {
+        res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' });
+        const after = Number(url.searchParams.get('after') ?? req.headers['last-event-id'] ?? store.state.seq);
+        for (const e of store.journal.since(after)) res.write(`id: ${e.seq}\ndata: ${JSON.stringify(e)}\n\n`);
+        const unsub = store.subscribe((e) => res.write(`id: ${e.seq}\ndata: ${JSON.stringify(e)}\n\n`));
+        const ping = setInterval(() => res.write(`: ping\n\n`), 15_000);
+        req.on('close', () => { unsub(); clearInterval(ping); });
+        return;
+      }
+      if (url.pathname === '/api/commands' && req.method === 'POST') {
+        let cmd: Command;
+        try { cmd = JSON.parse(await readBody(req)); } catch { return json(res, 400, { ok: false, error: 'Invalid JSON' }); }
+        const r = runCommand(store, cmd);
+        return json(res, r.ok ? 200 : 409, r.ok ? { ok: true, seq: store.state.seq } : r);
+      }
+      if (url.pathname.startsWith('/api/')) return json(res, 404, { error: 'Not found' });
+
+      if (staticDir && req.method === 'GET') {
+        const rel = normalize(url.pathname === '/' ? '/index.html' : url.pathname).replace(/^(\.\.[/\\])+/, '');
+        let file = join(staticDir, rel);
+        let body: Buffer;
+        try { body = await readFile(file); } catch { file = join(staticDir, 'index.html'); body = await readFile(file); }
+        res.writeHead(200, { 'content-type': MIME[extname(file)] ?? 'application/octet-stream' });
+        return res.end(body);
+      }
+      json(res, 404, { error: 'Not found' });
+    } catch (err) {
+      console.error(err);
+      json(res, 500, { error: 'Internal error' });
+    }
+  });
+}
