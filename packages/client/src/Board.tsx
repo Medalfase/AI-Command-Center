@@ -47,7 +47,7 @@ export function Board({ state, command, toast, openTask }: {
             status === 'completed' ? b.updatedAt.localeCompare(a.updatedAt) : PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority]);
           const ok = legal(status);
           return (
-            <section key={status} role="listitem" aria-label={STATUS_LABEL[status]}
+            <div key={status} role="listitem" aria-label={STATUS_LABEL[status]}
               className={`column col-${status} ${dragging ? (ok ? 'droppable' : 'not-droppable') : ''} ${over === status && ok ? 'over' : ''}`}
               style={{ ['--c' as string]: STATUS_COLOR[status] }}
               onDragOver={(e) => { if (dragging) { e.preventDefault(); setOver(status); } }}
@@ -55,7 +55,7 @@ export function Board({ state, command, toast, openTask }: {
               onDrop={(e) => { e.preventDefault(); drop(status); }}>
               <header className="column-head">
                 <span className="status-pip" />
-                <h3>{STATUS_LABEL[status]}</h3>
+                <h2>{STATUS_LABEL[status]}</h2>
                 <span className="count">{col.length}</span>
               </header>
               <div className="column-body">
@@ -63,7 +63,7 @@ export function Board({ state, command, toast, openTask }: {
                   onDragStart={() => setDragging(t.id)} onDragEnd={() => { setDragging(null); setOver(null); }} onOpen={() => openTask(t.id)} />)}
                 {!col.length && <div className="column-empty">{status === 'blocked' ? 'Nothing blocked' : 'Empty'}</div>}
               </div>
-            </section>
+            </div>
           );
         })}
       </div>
@@ -81,14 +81,14 @@ function Card({ t, state, dragging, onDragStart, onDragEnd, onOpen }: {
     <article className={`card ${dragging ? "dragging" : ""} p-${t.priority}`} draggable
       onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', t.id); onDragStart(); }}
       onDragEnd={onDragEnd}>
-      <button className="card-hit" onClick={onOpen} aria-label={`Open ${t.title}`} />
+      <button className="card-hit" data-task={t.id} onClick={onOpen} aria-label={`Open ${t.title}`} />
       <div className="card-top">
         <span className="chip" style={{ ['--c' as string]: p?.color }}>{p?.name}</span>
         {t.priority === 'high' || t.priority === 'urgent' ? <span className={`prio prio-${t.priority}`}>{t.priority}</span> : null}
         <span className="grow" />
         <SourceTag source={t.source} compact />
       </div>
-      <h4 className="card-title">{t.title}</h4>
+      <h3 className="card-title">{t.title}</h3>
       {t.status === 'blocked' && t.blockedReason && <p className="blocked-reason">{t.blockedReason}</p>}
       {t.status === 'in_progress' && <div className="meter thin"><span style={{ width: `${t.progress}%` }} /></div>}
       <div className="card-foot">

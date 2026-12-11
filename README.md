@@ -28,7 +28,8 @@ Other scripts:
 |---|---|
 | `npm run typecheck` | Type-checks client and server |
 | `npm run build` | Production build of the client into `packages/client/dist` (the server serves it if present) |
-| `node scripts/screenshots.mjs` | With `npm run dev` running, captures `docs/screenshots/` using your local Chrome (`CHROME_PATH` to override) |
+| `npm run check:ui` | With `npm run dev` running: reduced-motion, keyboard-only and axe accessibility checks in your local headless Chrome. Writes `docs/evidence/ui-checks.json`. |
+| `npm run screenshots` | With `npm run dev` running, captures `docs/screenshots/` using your local Chrome (`CHROME_PATH` to override) |
 
 State lives in `data/journal.db` (git-ignored). Delete that file to start a fresh simulation.
 

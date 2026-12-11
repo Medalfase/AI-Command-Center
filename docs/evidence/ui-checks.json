@@ -1,0 +1,85 @@
+{
+  "ranAt": "2026-12-11T01:53:48.519Z",
+  "reducedMotion": {
+    "runningAnimationsNormal": 24,
+    "runningAnimationsReduced": 0,
+    "mediaQueryMatched": true
+  },
+  "keyboard": [
+    {
+      "name": "Skip link is the first Tab stop",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Reach Board by keyboard",
+      "ok": true,
+      "detail": "3 Tab presses"
+    },
+    {
+      "name": "Reach Inbox by keyboard",
+      "ok": true,
+      "detail": "4 Tab presses"
+    },
+    {
+      "name": "Reach History by keyboard",
+      "ok": true,
+      "detail": "5 Tab presses"
+    },
+    {
+      "name": "Reach Mission Control by keyboard",
+      "ok": true,
+      "detail": "2 Tab presses"
+    },
+    {
+      "name": "Pause All reachable by keyboard",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Board: reach a card by keyboard",
+      "ok": true,
+      "detail": "13 Tab presses"
+    },
+    {
+      "name": "Board: Enter opens the task with focus inside the dialog",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Board: move a card with the keyboard only",
+      "ok": true,
+      "detail": "in_progress → planned"
+    },
+    {
+      "name": "Board: Escape closes the dialog and returns focus to the card",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Inbox: approve with the keyboard",
+      "ok": true,
+      "detail": "10 → 9 pending"
+    },
+    {
+      "name": "History: search the journal by keyboard",
+      "ok": true,
+      "detail": "100 rows"
+    },
+    {
+      "name": "Focused controls show a visible focus ring",
+      "ok": true,
+      "detail": "solid"
+    }
+  ],
+  "axe": {
+    "dark/mission": [],
+    "dark/board": [],
+    "dark/inbox": [],
+    "dark/history": [],
+    "light/mission": [],
+    "light/board": [],
+    "light/inbox": [],
+    "light/history": []
+  }
+}

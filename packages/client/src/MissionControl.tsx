@@ -80,7 +80,7 @@ export function MissionControl({ state, recent, mode, go, command, toast, openTa
                 return (
                   <article key={id} className="project" style={{ ['--c' as string]: p.color }}>
                     <div className="project-top"><span className="project-dot" /><span className="strong">{p.name}</span><span className="muted small">{p.kind}</span></div>
-                    <div className="meter" aria-label={`${pc} of ${pt.length} completed`}><span style={{ width: `${pt.length ? (pc / pt.length) * 100 : 0}%` }} /></div>
+                    <div className="meter" role="progressbar" aria-valuemin={0} aria-valuemax={pt.length} aria-valuenow={pc} aria-label={`${p.name}: ${pc} of ${pt.length} tasks completed`}><span style={{ width: `${pt.length ? (pc / pt.length) * 100 : 0}%` }} /></div>
                     <div className="muted small">{pc}/{pt.length} done{pb ? <> · <span className="t-danger">{pb} blocked</span></> : null}{pa ? <> · <span className="t-warn">{pa} awaiting you</span></> : null}</div>
                   </article>
                 );
@@ -216,7 +216,7 @@ function ActivityStream({ state, recent }: { state: State; recent: JournalEvent[
   useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 15000); return () => clearInterval(t); }, []);
   if (!items.length) return <p className="muted empty">No activity yet.</p>;
   return (
-    <ol className="stream" aria-live="polite" aria-relevant="additions">
+    <ol className="stream" tabIndex={0} aria-label="Activity, newest first" aria-live="polite" aria-relevant="additions">
       {items.map((e) => {
         const agentId = e.actor.startsWith('agent:') ? e.actor.slice(6) : undefined;
         const agent = agentId ? state.agents[agentId] : undefined;

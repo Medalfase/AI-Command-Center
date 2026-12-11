@@ -18,10 +18,13 @@
     "client": "npm run dev -w @acc/client",
     "build": "npm run build -w @acc/client",
     "test": "node --test --test-reporter=spec packages/server/test/*.test.ts",
-    "typecheck": "tsc -p packages/client/tsconfig.json --noEmit && tsc -p packages/server/tsconfig.json --noEmit"
+    "typecheck": "tsc -p packages/client/tsconfig.json --noEmit && tsc -p packages/server/tsconfig.json --noEmit",
+    "check:ui": "node scripts/ui-checks.mjs",
+    "screenshots": "node scripts/screenshots.mjs"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
+    "axe-core": "^4.14.1",
     "typescript": "^5.7.0"
   }
 }

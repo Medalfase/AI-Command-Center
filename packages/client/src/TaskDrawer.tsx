@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { checkMove, describeEvent, STATUS_LABEL, TASK_STATUSES } from '@acc/shared';
 import type { JournalEvent, State } from '@acc/shared';
 import { AgentDot } from './Bot.tsx';
@@ -12,8 +12,27 @@ export function TaskDrawer({ state, taskId, onClose, command, toast }: {
   const t = state.tasks[taskId];
   const [history, setHistory] = useState<JournalEvent[]>([]);
   useEffect(() => { searchEvents({ q: taskId, limit: 60 }).then((r) => setHistory(r.events.filter((e) => e.type !== 'usage.recorded'))); }, [taskId, t?.updatedAt]);
+  const panel = useRef<HTMLElement>(null);
+  // Remember what opened the dialog and give focus back to it on close.
   useEffect(() => {
-    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    const opener = document.activeElement as HTMLElement | null;
+    return () => {
+      // A moved card is re-rendered in its new column, so fall back to finding it again.
+      const target = opener?.isConnected ? opener : document.querySelector<HTMLElement>(`.card-hit[data-task="${CSS.escape(taskId)}"]`);
+      target?.focus();
+    };
+  }, []);
+  // Escape closes; Tab stays inside the dialog.
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') return onClose();
+      if (e.key !== 'Tab' || !panel.current) return;
+      const f = [...panel.current.querySelectorAll<HTMLElement>('button:not(:disabled), [href], input, select, [tabindex]:not([tabindex="-1"])')];
+      if (!f.length) return;
+      const first = f[0], last = f[f.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    };
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
   }, [onClose]);
@@ -25,7 +44,7 @@ export function TaskDrawer({ state, taskId, onClose, command, toast }: {
 
   return (
     <div className="drawer-scrim" onClick={onClose}>
-      <aside className="drawer" role="dialog" aria-modal="true" aria-label={t.title} onClick={(e) => e.stopPropagation()}>
+      <aside ref={panel} className="drawer" role="dialog" aria-modal="true" aria-label={t.title} onClick={(e) => e.stopPropagation()}>
         <header className="drawer-head">
           <span className="chip" style={{ ['--c' as string]: p?.color }}>{p?.name}</span>
           <SourceTag source={t.source} />

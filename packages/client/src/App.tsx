@@ -58,6 +58,7 @@ export function App() {
 
   return (
     <div className={`app ${state.paused ? 'is-paused' : ''}`}>
+      <a className="skip-link" href="#content" onClick={(e) => { e.preventDefault(); document.getElementById('content')?.focus(); }}>Skip to content</a>
       <aside className="sidebar">
         <div className="brand"><span className="brand-mark" aria-hidden /><div><div className="brand-name">Command Center</div><div className="brand-sub">Founder: Gustavo Garza</div></div></div>
         <nav className="nav" aria-label="Main">
@@ -100,7 +101,7 @@ export function App() {
           </div>
         )}
 
-        <main className="content" id="content">
+        <main className="content" id="content" tabIndex={-1}>
           {view === 'mission' && <MissionControl state={state} recent={recent} mode={mode} go={go} command={command} toast={toast} openTask={setOpenTaskId} />}
           {view === 'board' && <Board state={state} command={command} toast={toast} openTask={setOpenTaskId} />}
           {view === 'inbox' && <Inbox state={state} command={command} toast={toast} openTask={setOpenTaskId} />}
