@@ -52,6 +52,8 @@ export function describeEvent(state: State, e: JournalEvent): string {
     case 'system.resumed': return `${who} resumed agents`;
     case 'knowledge.access': return `${who} ${e.payload.access === 'read' ? 'connected' : e.payload.access === 'preview' ? 'set to preview only' : 'revoked access to'} the vault “${e.payload.sourceName}” (read-only)`;
     case 'github.repo_access': return `${who} ${e.payload.access === 'read' ? 'connected' : 'revoked access to'} the GitHub repository “${e.payload.repo}” (read-only)`;
+    case 'live.session_started': return `LIVE session started: ${actorName(state, 'agent:' + e.payload.session.agentId)} on “${task(e.payload.session.taskId)}” (approved by the Founder; quota before: ${e.payload.session.usageBefore.summary})`;
+    case 'live.session_finished': return `LIVE session ${e.payload.outcome}: ${e.payload.reason} (${Math.round(e.payload.durationMs / 1000)} s, exit ${e.payload.exitCode ?? 'none'})`;
     case 'journal.annotated': return `Correction: ${e.payload.seqs.length} earlier event${e.payload.seqs.length === 1 ? '' : 's'} re-attributed to ${actorName(state, e.payload.attributedTo)}. ${e.payload.note}`;
   }
 }

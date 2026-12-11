@@ -5,6 +5,8 @@
 
 ## Summary
 
+**New (Phase 3 step 2): the live Gemini adapter is built and switched OFF.** Gemini can run for real through Google's Antigravity CLI on the Founder's Gemini Pro plan, but only one approved run at a time: he writes the prompt, approves it in the Inbox, and can stop it or Pause All at any moment. Limits: 5 minutes a run, 3 a day, 5 in the pilot, $0 (paid keys removed, quota read before and after, any credit use pauses everything). Only his own text goes out; secrets, emails, phone numbers, file paths and vault links are refused. Each run's transcript is saved locally; "it ran" is VERIFIED, the answer is UNTESTED until he accepts it. **VERIFIED:** 116 tests pass (17 new, fake CLI only), typecheck and UI checks pass. **Not done, his steps:** install and sign in to the Antigravity CLI, set AI Credit Overages to Never, then I turn the switch on. Design: [ADR 0005](adr/0005-live-adapter.md).
+
 A working, local-only prototype exists. It shows a simulated team of four agents moving real tasks through a real state machine, with every change written to an append-only journal.
 
 The Founder can:

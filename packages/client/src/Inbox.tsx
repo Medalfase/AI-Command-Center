@@ -6,6 +6,7 @@ import { agentFullName, actorName } from '@acc/shared';
 import { EvidenceTag, SourceTag, timeAgo } from './ui.tsx';
 import { IconCheck, IconX } from './icons.tsx';
 import type { Command, CommandResult } from './api.ts';
+import { LiveRequest, LiveTag } from './Live.tsx';
 
 const KIND_LABEL: Record<Approval['kind'], string> = {
   task_completion: 'Task completion', spending: 'Spending', permission: 'Permission', deployment: 'Deployment',
@@ -71,12 +72,14 @@ function ApprovalCard({ a, state, command, toast, openTask }: {
         <span className="tag tag-kind">{KIND_LABEL[a.kind]}</span>
         {p && <span className="chip" style={{ ['--c' as string]: p.color }}>{p.name}</span>}
         <SourceTag source={a.source} />
+        {a.liveSession && <LiveTag />}
         <span className="grow" />
         <span className="muted small">{timeAgo(a.requestedAt)}</span>
       </div>
       <h2 className="approval-title">{a.title}</h2>
       <p className="approval-why">{a.rationale}</p>
       {a.scopeChange && <ScopeDiff state={state} change={a.scopeChange} />}
+      <LiveRequest a={a} />
       <div className="approval-meta">
         <span className="row-inline small">{req ? <AgentDot color={req.color} name={agentFullName(req)} size={18} /> : null}Requested by {actorName(state, a.requestedBy)}</span>
         {task && <button className="link small" onClick={() => openTask(task.id)}>Open task</button>}

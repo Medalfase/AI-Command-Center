@@ -9,10 +9,13 @@ import type { SimulationEngine } from './engine.ts';
 import { dropCache, loadSources, readAll } from './knowledge.ts';
 import { listBackups, writeBackup } from './backup.ts';
 import type { GithubService } from './github.ts';
+import type { LiveRunner } from './live/session.ts';
+import { privacyCheck } from './live/privacy.ts';
+import { LIVE_LIMITS, localDay, runningSession, sessionsOnDay } from '@acc/shared';
 
 const MIME: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png' };
 
-export function createApp(store: Store, engine: SimulationEngine | undefined, staticDir?: string, opts: { commandActor?: CommandActor; knowledgeConfig?: string; knowledgeCache?: string; backupDir?: string; stallMs?: number; github?: GithubService } = {}) {
+export function createApp(store: Store, engine: SimulationEngine | undefined, staticDir?: string, opts: { commandActor?: CommandActor; knowledgeConfig?: string; knowledgeCache?: string; backupDir?: string; stallMs?: number; github?: GithubService; live?: LiveRunner } = {}) {
   const sourceLookup = (id: string) => (opts.knowledgeConfig ? loadSources(opts.knowledgeConfig).find((s) => s.id === id) : undefined);
   // Revoking or limiting a vault removes its local index straight away.
   store.subscribe((e) => { if (e.type === 'knowledge.access' && e.payload.access !== 'read') dropCache(opts.knowledgeCache, e.payload.sourceId); });
@@ -20,6 +23,8 @@ export function createApp(store: Store, engine: SimulationEngine | undefined, st
   store.subscribe((e) => { if (e.type === 'github.repo_access' && e.payload.access !== 'read') opts.github?.drop(e.payload.repo); });
   const repoLookup = (name: string) => opts.github?.isKnown(name) ?? false;
   const commandActor = opts.commandActor ?? 'founder';
+  const live = opts.live;
+  const liveGate = { on: live?.on ?? false, agentId: live?.agentId ?? 'gemini-live', privacy: privacyCheck, stop: (r: string) => live?.stop(r) ?? false };
   const json = (res: ServerResponse, code: number, body: unknown) => {
     res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' });
     res.end(JSON.stringify(body));
@@ -85,7 +90,15 @@ export function createApp(store: Store, engine: SimulationEngine | undefined, st
           engine: { running: engine?.running ?? false, tickMs: engine?.tickMs ?? null, mode: 'simulation' },
           watchdog: { stallMs: opts.stallMs ?? null },
           lastBackup: backups[0] ?? null,
-          providersConnected: 0,
+          providersConnected: live?.on ? 1 : 0, live: live?.mode ?? 'off',
+        });
+      }
+      if (url.pathname === '/api/live' && req.method === 'GET') {
+        // The live switch and its limits. Reads nothing from Google.
+        const st = store.state;
+        return json(res, 200, {
+          mode: live?.mode ?? 'off', agentId: liveGate.agentId, limits: LIVE_LIMITS,
+          running: runningSession(st) ?? null, sessionsToday: sessionsOnDay(st, localDay()), sessionsTotal: st.liveSessionOrder.length,
         });
       }
       if (url.pathname === '/api/backups' && req.method === 'GET') {
@@ -101,7 +114,7 @@ export function createApp(store: Store, engine: SimulationEngine | undefined, st
           const r = store.dispatch([{ type: 'backup.created', source: 'live', actor: commandActor, payload: { file: b.file, events: b.events, sha256: b.sha256 } }]);
           return json(res, r.ok ? 200 : 409, r.ok ? { ok: true, seq: store.state.seq, file: b.file } : r);
         }
-        const r = runCommand(store, cmd, commandActor, sourceLookup, repoLookup);
+        const r = runCommand(store, cmd, commandActor, sourceLookup, repoLookup, liveGate);
         return json(res, r.ok ? 200 : 409, r.ok ? { ok: true, seq: store.state.seq } : r);
       }
       if (url.pathname.startsWith('/api/')) return json(res, 404, { error: 'Not found' });

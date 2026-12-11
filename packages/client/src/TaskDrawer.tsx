@@ -5,6 +5,7 @@ import { AgentDot } from './Bot.tsx';
 import { clock, EvidenceTag, SourceTag, STATUS_COLOR, AgentName, timeAgo, dueInfo } from './ui.tsx';
 import { IconX } from './icons.tsx';
 import { AssignControl } from './NewTask.tsx';
+import { LivePanel } from './Live.tsx';
 import { searchEvents, type Command, type CommandResult } from './api.ts';
 
 export function TaskDrawer({ state, taskId, onClose, command, toast }: {
@@ -91,6 +92,8 @@ export function TaskDrawer({ state, taskId, onClose, command, toast }: {
             );
           })}
         </div>
+
+        <LivePanel state={state} taskId={t.id} command={command} toast={toast} />
 
         <h3 className="drawer-sub">Evidence</h3>
         {t.evidence.length ? (

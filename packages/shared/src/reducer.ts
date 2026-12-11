@@ -28,6 +28,8 @@ export function initialState(): State {
     annotations: {},
     knowledgeAccess: {},
     repoAccess: {},
+    liveSessions: {},
+    liveSessionOrder: [],
   };
 }
 
@@ -181,6 +183,16 @@ export function reduce(state: State, e: JournalEvent): State {
       return { ...s, knowledgeAccess: { ...(s.knowledgeAccess ?? {}), [e.payload.sourceId]: { access: e.payload.access, at: e.ts, by: e.actor } } };
     case 'github.repo_access':
       return { ...s, repoAccess: { ...(s.repoAccess ?? {}), [e.payload.repo]: { access: e.payload.access, at: e.ts, by: e.actor } } };
+    case 'live.session_started': {
+      const ls = { ...e.payload.session, status: 'running' as const };
+      return { ...s, liveSessions: { ...(s.liveSessions ?? {}), [ls.id]: ls }, liveSessionOrder: [...(s.liveSessionOrder ?? []), ls.id] };
+    }
+    case 'live.session_finished': {
+      const ls = s.liveSessions?.[e.payload.sessionId];
+      if (!ls) return s;
+      const { sessionId: _id, outcome, ...rest } = e.payload;
+      return { ...s, liveSessions: { ...s.liveSessions, [ls.id]: { ...ls, ...rest, status: outcome, finishedAt: e.ts } } };
+    }
     default:
       return s;
   }

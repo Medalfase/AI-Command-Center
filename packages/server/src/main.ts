@@ -8,6 +8,8 @@ import { SimulationEngine } from './engine.ts';
 import { createApp } from './http.ts';
 import { Watchdog } from './watchdog.ts';
 import { GithubService } from './github.ts';
+import { LiveRunner } from './live/session.ts';
+import { AntigravityCli } from './live/antigravity.ts';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const dbPath = process.env.ACC_DB ?? `${root}data/journal.db`;
@@ -44,15 +46,21 @@ const backupDir = join(dirname(dbPath), 'backups');
 // GitHub, read-only: gh (the sign-in on this Mac), fixture (made-up repositories, for checks and screenshots) or off.
 const githubMode = (['gh', 'fixture', 'off'] as const).find((m) => m === process.env.ACC_GITHUB) ?? 'gh';
 const github = new GithubService({ mode: githubMode, cacheDir: join(dirname(dbPath), 'github-cache') });
-const server = createApp(store, engine, existsSync(dist) ? dist : undefined, { commandActor, knowledgeConfig, knowledgeCache, backupDir, stallMs: watchdog.stallMs, github });
+// Live AI is OFF unless the server is started with ACC_LIVE=antigravity (see ADR 0005). Never on in test harnesses.
+const liveMode = process.env.ACC_LIVE === 'antigravity' && commandActor === 'founder' ? 'antigravity' : 'off';
+const live = new LiveRunner(store, { mode: liveMode, cli: liveMode === 'antigravity' ? new AntigravityCli() : undefined, dataDir: dirname(dbPath), log: (m) => console.warn(m) });
+live.start();
+const server = createApp(store, engine, existsSync(dist) ? dist : undefined, { commandActor, knowledgeConfig, knowledgeCache, backupDir, stallMs: watchdog.stallMs, github, live });
 server.listen(port, host, () => {
   console.log(`AI Command Center API on http://${host}:${port}`);
   console.log(`journal ${dbPath}: ${journal.count()} events${seeded ? ' (seeded)' : ' (replayed)'}; paused=${store.state.paused}`);
-  console.log('SIMULATION MODE: no AI providers are connected; all agent activity is simulated.');
+  console.log(live.on
+    ? 'LIVE AI SWITCH ON: Gemini (live) runs only when the Founder approves one session. All other agents are simulated.'
+    : 'SIMULATION MODE: live AI is switched off (ACC_LIVE). All agent activity is simulated.');
   console.log(`GitHub: ${githubMode === 'gh' ? 'read-only through the gh sign-in on this Mac' : githubMode === 'fixture' ? 'made-up repositories (fixture)' : 'off'}`);
   if (commandActor !== 'founder') console.log(`Commands on this server are recorded as "${commandActor}", not the Founder.`);
 });
 
-const shutdown = () => { watchdog.stop(); engine.dispose(); server.close(); journal.close(); process.exit(0); };
+const shutdown = () => { live.dispose(); watchdog.stop(); engine.dispose(); server.close(); journal.close(); process.exit(0); };
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);

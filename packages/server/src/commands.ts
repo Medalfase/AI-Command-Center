@@ -4,7 +4,7 @@
 import { randomUUID } from 'node:crypto';
 import type { AgentScope, Command, EventDraft, Priority, WorkKind } from '@acc/shared';
 export type { Command } from '@acc/shared';
-import { ASSIGNABLE, canTake, checkScope, TASK_STATUSES } from '@acc/shared';
+import { ASSIGNABLE, canTake, checkScope, LIVE_LIMITS, localDay, runningSession, sessionsOnDay, TASK_STATUSES } from '@acc/shared';
 import type { DispatchResult, Store } from './store.ts';
 import { REPO_NAME } from './github.ts';
 
@@ -23,7 +23,10 @@ export type SourceLookup = (id: string) => { name: string } | undefined;
 /** True when the repository was in the list GitHub returned to this server. */
 export type RepoLookup = (fullName: string) => boolean;
 
-export function runCommand(store: Store, cmd: Command, actor: CommandActor = 'founder', sources?: SourceLookup, repos?: RepoLookup): DispatchResult {
+/** What the live switch allows. Missing or `on: false` means live sessions are refused. */
+export interface LiveGate { on: boolean; agentId: string; privacy: (text: string) => string | null; stop: (reason: string) => boolean }
+
+export function runCommand(store: Store, cmd: Command, actor: CommandActor = 'founder', sources?: SourceLookup, repos?: RepoLookup, live?: LiveGate): DispatchResult {
   const s = store.state;
   switch (cmd?.type) {
     case 'move_task': {
@@ -176,6 +179,42 @@ export function runCommand(store: Store, cmd: Command, actor: CommandActor = 'fo
       // Revoking always works. Connecting needs the repository to be in the list GitHub returned.
       if (cmd.access === 'read' && !repos?.(cmd.repo)) return fail('Unknown repository: list your repositories first, then connect one from the list');
       return store.dispatch([{ type: 'github.repo_access', source: 'live', actor, payload: { repo: cmd.repo, access: cmd.access } }]);
+    }
+    case 'request_live_session': {
+      if (!live?.on) return fail('Live AI is switched off on this server. Nothing was sent anywhere.');
+      const t = s.tasks[cmd.taskId];
+      if (!t) return fail('Unknown task');
+      if (t.source !== 'live') return fail('A live session can only work on a task you created');
+      const prompt = String(cmd.prompt ?? '').trim();
+      if (!prompt) return fail('Write what Gemini should do');
+      const why = live.privacy(prompt);
+      if (why) return fail(why);
+      if (s.paused) return fail('Pause All is on: resume first');
+      if (s.liveSessionOrder.length >= LIVE_LIMITS.pilotTotal) return fail(`The pilot limit of ${LIVE_LIMITS.pilotTotal} sessions is used up`);
+      if (sessionsOnDay(s, localDay()) >= LIVE_LIMITS.perDay) return fail(`Today’s limit of ${LIVE_LIMITS.perDay} live sessions is used up`);
+      const drafts: EventDraft[] = [];
+      if (t.assignee !== live.agentId) {
+        if (!ASSIGNABLE.includes(t.status)) return fail('Only a task in Backlog or Planned can be given to the live agent');
+        const no = canTake(s, live.agentId, t.kind, t.projectId);
+        if (no) return fail(no);
+        drafts.push({ type: 'task.assigned', source: 'live', actor, payload: { taskId: t.id, assignee: live.agentId } });
+      }
+      if (t.status === 'backlog') drafts.push({ type: 'task.moved', source: 'live', actor, payload: { taskId: t.id, from: 'backlog', to: 'planned' } });
+      else if (t.status !== 'planned' && t.status !== 'in_progress') return fail('The task must be in Backlog, Planned or In Progress');
+      const agent = s.agents[live.agentId];
+      drafts.push({ type: 'approval.requested', source: 'live', actor, payload: { approval: {
+        id: `AP-${randomUUID().slice(0, 8)}`, kind: 'background_session',
+        title: `Run ${agent?.name ?? 'the live agent'} once on “${t.title}”`,
+        rationale: `LIVE, not simulated. One run, up to ${LIVE_LIMITS.timeLimitSec / 60} minutes, $0 on your Gemini Pro plan. Only the prompt below is sent to Google, which may use and review it. Quota is read right before it starts; it will not start if Google reports it used up. Please make sure “AI Credit Overages” is still set to Never in Antigravity.`,
+        taskId: t.id, projectId: t.projectId,
+        liveSession: { agentId: live.agentId, prompt, timeLimitSec: LIVE_LIMITS.timeLimitSec, runs: 1 },
+        requestedBy: actor, requestedAt: new Date().toISOString(), source: 'live',
+      } } });
+      return store.dispatch(drafts);
+    }
+    case 'stop_live_session': {
+      if (!runningSession(s) || !live?.stop(actor === 'founder' ? 'Stopped by the Founder' : 'Stopped by an automated check')) return fail('No live session is running');
+      return { ok: true, events: [] };
     }
     default:
       return fail('Unknown command');

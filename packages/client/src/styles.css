@@ -295,6 +295,12 @@ button.station-task:hover { color: var(--accent); text-decoration: underline; }
 .tag { display: inline-flex; align-items: center; height: 18px; padding: 0 6px; border-radius: 5px; font: 700 10px/1 var(--font); letter-spacing: .06em; white-space: nowrap; }
 .tag-sim { color: var(--warn); background: color-mix(in oklab, var(--warn) 13%, transparent); }
 .tag-live { color: var(--info); background: color-mix(in oklab, var(--info) 13%, transparent); }
+.tag-liveai { color: var(--danger, #e5484d); background: color-mix(in oklab, var(--danger, #e5484d) 14%, transparent); font-weight: 700; }
+.live-panel { border: 1px solid color-mix(in oklab, var(--danger, #e5484d) 35%, transparent); border-radius: 10px; padding: 8px 12px 12px; margin: 12px 0; }
+.live-form { display: grid; gap: 6px; }
+.live-form textarea { width: 100%; font: inherit; }
+.live-answer { margin: 6px 0; padding: 8px 10px; border-left: 3px solid var(--info); background: color-mix(in oklab, var(--info) 7%, transparent); }
+.live-request { margin: 8px 0; }
 .ev-verified { color: var(--ok); background: color-mix(in oklab, var(--ok) 15%, transparent); }
 .ev-sim { color: var(--warn); background: color-mix(in oklab, var(--warn) 13%, transparent); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--warn) 30%, transparent); }
 .ev-doc { color: var(--info); background: color-mix(in oklab, var(--info) 13%, transparent); }
