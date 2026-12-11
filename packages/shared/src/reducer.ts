@@ -19,6 +19,8 @@ export function initialState(): State {
     messages: [],
     usage: {},
     scopes: {},
+    lastSeen: {},
+    stalled: {},
     paused: false,
     baseSpendCeilingUsd: 0,
     spentUsd: 0,
@@ -34,7 +36,11 @@ const patchTask = (s: State, id: string, patch: Partial<Task>, ts: string): Stat
 };
 
 export function reduce(state: State, e: JournalEvent): State {
-  const s: State = { ...state, seq: e.seq };
+  let s: State = { ...state, seq: e.seq };
+  if (e.actor.startsWith('agent:')) {
+    const id = e.actor.slice(6);
+    s = { ...s, lastSeen: { ...(s.lastSeen ?? {}), [id]: e.ts } };
+  }
   switch (e.type) {
     case 'agent.registered': {
       const a = e.payload.agent;
@@ -51,6 +57,12 @@ export function reduce(state: State, e: JournalEvent): State {
       if (!a) return s;
       return { ...s, agents: { ...s.agents, [a.id]: { ...a, enabled: e.payload.enabled } } };
     }
+    case 'agent.health': {
+      const { [e.payload.agentId]: _old, ...rest } = s.stalled ?? {};
+      return { ...s, stalled: e.payload.status === 'stalled' ? { ...rest, [e.payload.agentId]: { since: e.ts, reason: e.payload.reason } } : rest };
+    }
+    case 'backup.created':
+      return s;
     case 'agent.scope_set':
       return { ...s, scopes: { ...(s.scopes ?? {}), [e.payload.agentId]: e.payload.scope } };
     case 'agent.activity':
@@ -150,7 +162,7 @@ export function reduce(state: State, e: JournalEvent): State {
     case 'system.paused':
       return { ...s, paused: true, pausedAt: e.ts };
     case 'system.resumed':
-      return { ...s, paused: false, pausedAt: undefined };
+      return { ...s, paused: false, pausedAt: undefined, resumedAt: e.ts };
     case 'journal.annotated': {
       const annotations = { ...s.annotations };
       for (const seq of e.payload.seqs) annotations[seq] = { attributedTo: e.payload.attributedTo, note: e.payload.note, bySeq: e.seq };

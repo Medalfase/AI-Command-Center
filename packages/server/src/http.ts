@@ -7,10 +7,11 @@ import type { Store } from './store.ts';
 import { runCommand, type Command, type CommandActor } from './commands.ts';
 import type { SimulationEngine } from './engine.ts';
 import { dropCache, loadSources, readAll } from './knowledge.ts';
+import { listBackups, writeBackup } from './backup.ts';
 
 const MIME: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png' };
 
-export function createApp(store: Store, engine: SimulationEngine | undefined, staticDir?: string, opts: { commandActor?: CommandActor; knowledgeConfig?: string; knowledgeCache?: string } = {}) {
+export function createApp(store: Store, engine: SimulationEngine | undefined, staticDir?: string, opts: { commandActor?: CommandActor; knowledgeConfig?: string; knowledgeCache?: string; backupDir?: string } = {}) {
   const sourceLookup = (id: string) => (opts.knowledgeConfig ? loadSources(opts.knowledgeConfig).find((s) => s.id === id) : undefined);
   // Revoking or limiting a vault removes its local index straight away.
   store.subscribe((e) => { if (e.type === 'knowledge.access' && e.payload.access !== 'read') dropCache(opts.knowledgeCache, e.payload.sourceId); });
@@ -62,9 +63,19 @@ export function createApp(store: Store, engine: SimulationEngine | undefined, st
         // Read-only, on request. Nothing from a vault is journaled.
         return json(res, 200, { sources: opts.knowledgeConfig ? readAll(opts.knowledgeConfig, { state: store.state, cacheDir: opts.knowledgeCache, refresh: url.searchParams.has('refresh') }) : [] });
       }
+      if (url.pathname === '/api/backups' && req.method === 'GET') {
+        return json(res, 200, { dir: opts.backupDir ?? null, backups: opts.backupDir ? listBackups(opts.backupDir) : [] });
+      }
       if (url.pathname === '/api/commands' && req.method === 'POST') {
         let cmd: Command;
         try { cmd = JSON.parse(await readBody(req)); } catch { return json(res, 400, { ok: false, error: 'Invalid JSON' }); }
+        if (cmd?.type === 'backup_now') {
+          // Write the file first, then journal that it was made (the file holds everything before this event).
+          if (!opts.backupDir) return json(res, 409, { ok: false, error: 'Backups are not set up on this server' });
+          const b = writeBackup(store, opts.backupDir, { 'knowledge-sources.json': opts.knowledgeConfig });
+          const r = store.dispatch([{ type: 'backup.created', source: 'live', actor: commandActor, payload: { file: b.file, events: b.events, sha256: b.sha256 } }]);
+          return json(res, r.ok ? 200 : 409, r.ok ? { ok: true, seq: store.state.seq, file: b.file } : r);
+        }
         const r = runCommand(store, cmd, commandActor, sourceLookup);
         return json(res, r.ok ? 200 : 409, r.ok ? { ok: true, seq: store.state.seq } : r);
       }

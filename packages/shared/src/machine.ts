@@ -1,6 +1,6 @@
 // Task state machine and command validation. The server validates every event
 // with these rules before it is journaled; the client uses them to pre-check drags.
-import type { Actor, AgentScope, ApprovalKind, EventDraft, State, TaskStatus, WorkKind } from './types.ts';
+import type { Actor, AgentHealth, AgentScope, ApprovalKind, EventDraft, State, TaskStatus, WorkKind } from './types.ts';
 
 export const TRANSITIONS: Record<TaskStatus, readonly TaskStatus[]> = {
   backlog: ['planned'],
@@ -89,6 +89,61 @@ export function checkMove(state: State, taskId: string, to: TaskStatus, actor: A
     return 'Only the Founder can send a task back from approval';
   }
   return null;
+}
+
+// ------------------------------------------------------------------ health
+
+const WORKING = ['planning', 'coding', 'researching', 'designing', 'reviewing'];
+
+/** The agent's honest state, from the journal only. */
+export function healthOf(state: State, agentId: string): AgentHealth {
+  const a = state.agents[agentId];
+  if (!a) return 'UNKNOWN';
+  if (!a.enabled) return 'DISCONNECTED';
+  if (state.paused) return 'PAUSED';
+  if (state.stalled?.[agentId]) return 'STALLED';
+  // A live agent would need an adapter that reports on it; none exists yet.
+  if (a.source === 'live' || !state.lastSeen?.[agentId]) return 'UNKNOWN';
+  return WORKING.includes(state.presence[agentId]?.activity ?? 'idle') ? 'ACTIVE' : 'WAITING';
+}
+
+export const HEALTH_HELP: Record<AgentHealth, string> = {
+  ACTIVE: 'Working now.', WAITING: 'No work right now, or waiting on someone else.',
+  STALLED: 'Has work but has shown no sign of life for too long.', PAUSED: 'Pause All is on.',
+  DISCONNECTED: 'Disabled.', UNKNOWN: 'Nothing observed yet, or no way to ask.',
+};
+
+/**
+ * Watchdog: agents with work in progress that have shown no sign of life for `stallMs`.
+ * `watchingSince` is when the watchdog started, so a restart or a long pause is not a stall.
+ * Returns the events to journal (as "system").
+ */
+export function detectStalls(state: State, now: number, stallMs: number, watchingSince: number): EventDraft[] {
+  if (state.paused) return [];
+  const out: EventDraft[] = [];
+  const since = Math.max(watchingSince, state.resumedAt ? Date.parse(state.resumedAt) : 0);
+  for (const id of state.agentOrder) {
+    const a = state.agents[id];
+    const stall = state.stalled?.[id];
+    if (stall) {
+      // Back to life (or no longer has work, or was disabled): journal the recovery.
+      const seen = state.lastSeen?.[id];
+      const working = state.taskOrder.some((t) => state.tasks[t].assignee === id && state.tasks[t].status === 'in_progress');
+      if ((seen && seen > stall.since) || !working || !a.enabled) {
+        out.push({ type: 'agent.health', source: a.source, actor: 'system', payload: { agentId: id, status: 'recovered', reason: !a.enabled ? 'Disabled' : !working ? 'No work in progress any more' : 'Acting again' } });
+      }
+      continue;
+    }
+    if (!a.enabled) continue;
+    const working = state.taskOrder.some((t) => state.tasks[t].assignee === id && state.tasks[t].status === 'in_progress');
+    if (!working) continue;
+    const last = Math.max(since, state.lastSeen?.[id] ? Date.parse(state.lastSeen[id]) : 0);
+    const quiet = now - last;
+    if (quiet >= stallMs) {
+      out.push({ type: 'agent.health', source: a.source, actor: 'system', payload: { agentId: id, status: 'stalled', reason: `No sign of life for ${Math.round(quiet / 1000)} s while it has work in progress` } });
+    }
+  }
+  return out;
 }
 
 export const KIND_LABEL: Record<WorkKind, string> = { code: 'code', research: 'research', review: 'review', plan: 'planning', design: 'design' };
@@ -286,6 +341,13 @@ export function validate(state: State, e: EventDraft): string | null {
     case 'knowledge.access':
       if (!isFounderControl(e.actor)) return 'Only the Founder can connect or revoke a knowledge source';
       if (!['none', 'preview', 'read'].includes(e.payload.access)) return 'Unknown access level';
+      return null;
+    case 'agent.health':
+      if (e.actor !== 'system') return 'Only the watchdog reports agent health';
+      if (!state.agents[e.payload.agentId]) return 'Unknown agent';
+      return null;
+    case 'backup.created':
+      if (!isFounderControl(e.actor)) return 'Only the Founder makes backups';
       return null;
     case 'journal.annotated':
       if (e.actor !== 'system') return 'Only the system can append journal corrections';

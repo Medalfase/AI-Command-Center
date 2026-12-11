@@ -39,7 +39,7 @@ export const clock = (iso: string) => new Date(iso).toLocaleTimeString([], { hou
 
 export const ACTIVITY_LABEL: Record<string, string> = {
   idle: 'Idle', planning: 'Planning', coding: 'Coding', researching: 'Researching', designing: 'Designing',
-  reviewing: 'Reviewing', waiting: 'Waiting for review', blocked: 'Blocked', paused: 'Paused',
+  reviewing: 'Reviewing', waiting: 'Waiting for review', blocked: 'Blocked', paused: 'Paused', stalled: 'Stalled',
 };
 
 /** Real AI name first (who it is), nickname second. Extra agents with no real counterpart say so. */

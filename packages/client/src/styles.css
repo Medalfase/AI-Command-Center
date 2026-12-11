@@ -846,3 +846,19 @@ select { height: 38px; padding: 0 10px; border-radius: 10px; background: var(--s
 .comments p { margin: 4px 0 0; }
 .deps li { --c: var(--muted); display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 10px; background: var(--surface-2); font-size: 13.5px; }
 .deps .status-pip { background: var(--c); }
+
+/* Health */
+.health { font: 700 10.5px var(--mono); letter-spacing: .04em; padding: 2px 7px; border-radius: 6px; background: var(--surface-3); color: var(--muted); white-space: nowrap; }
+.health.h-active { color: var(--ok); background: color-mix(in oklab, var(--ok) 14%, transparent); }
+.health.h-waiting { color: var(--info); background: color-mix(in oklab, var(--info) 14%, transparent); }
+.health.h-stalled { color: var(--danger); background: color-mix(in oklab, var(--danger) 14%, transparent); }
+.health.h-paused { color: var(--warn); background: color-mix(in oklab, var(--warn) 14%, transparent); }
+.bot-status.stalled { background: #3d4252; color: #c9cede; font-size: 10px; letter-spacing: 1px; animation: zzz 2.4s ease-in-out infinite; }
+.office-bot[data-activity="stalled"] .sprite-wrap { filter: grayscale(.85) brightness(.85); transform: rotate(-8deg) translateY(4px); }
+@keyframes zzz { 0%, 100% { transform: translate(-50%, 0); opacity: .85; } 50% { transform: translate(-50%, -6px); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .bot-status.stalled { animation: none; } }
+
+.backup-list { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 6px; }
+.backup-list li { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 6px 10px; border-radius: 8px; background: var(--surface-2); }
+.restore-help { margin-top: 8px; }
+.restore-help summary { cursor: pointer; font-size: 13px; }

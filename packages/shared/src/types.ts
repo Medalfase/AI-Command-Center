@@ -39,6 +39,13 @@ export type AgentActivity =
   | 'waiting'
   | 'blocked';
 
+/**
+ * Honest health of an agent, derived from the journal (see healthOf):
+ * ACTIVE working now · WAITING no work or waiting on someone · STALLED has work but no sign of life ·
+ * PAUSED Pause All is on · DISCONNECTED disabled · UNKNOWN nothing observed (or no adapter to ask).
+ */
+export type AgentHealth = 'ACTIVE' | 'WAITING' | 'STALLED' | 'PAUSED' | 'DISCONNECTED' | 'UNKNOWN';
+
 /** Quota is only a number when a provider officially reports it. */
 export type Quota = { kind: 'reported'; value: number; unit: string } | { kind: 'unknown' };
 
@@ -203,6 +210,10 @@ interface EventPayloads {
   'approval.resolved': { approvalId: string; decision: 'approved' | 'rejected'; note?: string };
   'message.sent': { message: Message };
   'usage.recorded': { agentId: string; requests: number; durationMs: number; tokens: number | null; costUsd: number };
+  /** The watchdog saw an agent with work stop showing signs of life, or come back. */
+  'agent.health': { agentId: string; status: 'stalled' | 'recovered'; reason: string };
+  /** The Founder backed up the journal and settings to a local file. */
+  'backup.created': { file: string; events: number; sha256: string };
   'system.paused': { reason?: string };
   'system.resumed': Record<string, never>;
   /** Append-only correction: re-attributes earlier events without editing them. */
@@ -246,6 +257,11 @@ export interface State {
   scopes: Record<string, AgentScope>;
   paused: boolean;
   pausedAt?: string;
+  resumedAt?: string;
+  /** Time of each agent's latest journaled action. */
+  lastSeen: Record<string, string>;
+  /** Agents the watchdog found stalled, with when and why. */
+  stalled: Record<string, { since: string; reason: string }>;
   /** Initial ceiling is $0; only approved spending approvals raise it. */
   baseSpendCeilingUsd: number;
   spentUsd: number;

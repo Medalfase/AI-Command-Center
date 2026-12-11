@@ -33,7 +33,7 @@ writeFileSync(join(dataDir, 'sources.json'), JSON.stringify([
 ]));
 const server = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'packages/server/src/main.ts'], {
   cwd: ROOT, stdio: 'ignore',
-  env: { ...process.env, ACC_DB: join(dataDir, 'journal.db'), PORT: String(PORT), ACC_COMMAND_ACTOR: 'automated-check', ACC_TICK_MS: '250', ACC_KNOWLEDGE_CONFIG: join(dataDir, 'sources.json') },
+  env: { ...process.env, ACC_DB: join(dataDir, 'journal.db'), PORT: String(PORT), ACC_COMMAND_ACTOR: 'automated-check', ACC_TICK_MS: '250', ACC_STALL_MS: '3000', ACC_STALL_CHANCE: '0.02', ACC_STALL_FOR_MS: '6000', ACC_KNOWLEDGE_CONFIG: join(dataDir, 'sources.json') },
 });
 const stopServer = () => { server.kill(); rmSync(dataDir, { recursive: true, force: true }); for (const d of fixtureDirs) rmSync(d, { recursive: true, force: true }); };
 for (let i = 0; i < 50; i++) { try { await fetch(`${BASE}/api/state`); break; } catch { await sleep(200); } }
@@ -116,6 +116,15 @@ try {
   const nr = await tabTo(`e => e.classList.contains('room-sign')`);
   if (nr > 0) { await key('Enter', 'Enter', 13); await sleep(300); }
   check('Office: rooms are reachable by keyboard', nr > 0 && (await evaluate(`!!document.querySelector('.room-sign[aria-pressed="true"]')`)));
+  // Stall detection: the check server makes a simulated agent go quiet now and then; the watchdog
+  // must notice and the office must show that bot stalled at the help desk.
+  let stalledBot = null;
+  for (let i = 0; i < 120 && !stalledBot; i++) {
+    stalledBot = await evaluate(`(() => { const b = document.querySelector('.office-bot[data-activity="stalled"]'); return b ? { zone: b.dataset.zone, label: b.querySelector('.bot-hit').getAttribute('aria-label') } : null })()`);
+    if (!stalledBot) await sleep(500);
+  }
+  const healthEv = (await api('/api/events?q=agent.health&limit=20')).events.filter((e) => e.type === 'agent.health');
+  check('Office: the watchdog notices a stalled agent and it waits at the help desk', !!stalledBot && stalledBot.zone === 'blocked' && /Stalled/.test(stalledBot.label) && healthEv.some((e) => e.payload.status === 'stalled' && e.actor === 'system'), stalledBot?.label ?? 'none seen in 60 s');
   const nd = await tabTo(`e => e.classList.contains('founder-door')`);
   if (nd > 0) { await key('Enter', 'Enter', 13); await sleep(400); }
   check("Office: the Founder's door opens the Inbox", nd > 0 && (await evaluate('location.hash')) === '#inbox');
@@ -295,6 +304,14 @@ try {
   const codeTask = Object.values((await api('/api/state')).state.tasks).find((t) => t.title === 'Permission check task');
   const refused = await api('/api/commands', { type: 'assign_task', taskId: codeTask?.id ?? 'none', assignee: 'designer' });
   check('Settings: the server then refuses that work with a reason', refused.ok === false && /not allowed code work/.test(refused.error), refused.error);
+
+  // Backups: "Back up now" by keyboard writes a file and journals it.
+  await go('settings', { settle: 1500 });
+  const bk = await tabTo(`e => e.classList.contains('backup-btn')`, 200);
+  if (bk > 0) { await key('Enter', 'Enter', 13); await sleep(1200); }
+  const backups = await api('/api/backups');
+  const bev = (await api('/api/events?q=backup.created&limit=5')).events.filter((e) => e.type === 'backup.created');
+  check('Settings: back up by keyboard; the file is in the data folder and the backup is journaled', bk > 0 && backups.backups.length === 1 && bev[0]?.actor === 'automated-check', backups.backups[0]?.file ?? 'none');
 
   // Visible focus indicator on a focused control.
   await go('mission', { settle: 1500 });

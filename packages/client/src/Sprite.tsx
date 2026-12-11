@@ -56,7 +56,7 @@ function runs(rows: string[], y0: number, palette: Record<string, string>, keyPr
 
 export const EYE_COLOR: Record<string, string> = {
   idle: '#8fe9ff', planning: '#9db4ff', coding: '#8dffb0', researching: '#ffe08a', designing: '#ffb3e6',
-  reviewing: '#d6b8ff', waiting: '#ffd27a', blocked: '#ff5c6c', paused: '#8a90a0', offline: '#4a4f5c',
+  reviewing: '#d6b8ff', waiting: '#ffd27a', blocked: '#ff5c6c', paused: '#8a90a0', offline: '#4a4f5c', stalled: '#5d6375',
 };
 
 export const Sprite = memo(function Sprite({ color, variant, eyes, size = 48 }: { color: string; variant: number; eyes: string; size?: number }) {

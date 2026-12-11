@@ -1,9 +1,9 @@
 {
-  "ranAt": "2026-12-11T04:36:37.381Z",
+  "ranAt": "2026-12-11T04:41:55.813Z",
   "journal": "throwaway (temp folder, deleted after the run)",
   "commandActor": "automated-check",
   "reducedMotion": {
-    "runningAnimationsNormal": 14,
+    "runningAnimationsNormal": 12,
     "runningAnimationsReduced": 0,
     "mediaQueryMatched": true
   },
@@ -69,6 +69,11 @@
       "detail": ""
     },
     {
+      "name": "Office: the watchdog notices a stalled agent and it waits at the help desk",
+      "ok": true,
+      "detail": "Gemini (Lumen), Stalled, Help desk (blocked or stalled): Latency budget write-up. Show details"
+    },
+    {
       "name": "Office: the Founder's door opens the Inbox",
       "ok": true,
       "detail": ""
@@ -81,7 +86,7 @@
     {
       "name": "Office: give a bot a job with the keyboard (New task dialog, assignee preset)",
       "ok": true,
-      "detail": "T-FE8557 → designer, planned"
+      "detail": "T-2B86C6 → designer, planned"
     },
     {
       "name": "New task is journaled as the check harness (the Founder in real use), source live",
@@ -141,7 +146,7 @@
     {
       "name": "Board: reach a card by keyboard",
       "ok": true,
-      "detail": "18 Tab presses"
+      "detail": "17 Tab presses"
     },
     {
       "name": "Board: Enter opens the task with focus inside the dialog",
@@ -171,12 +176,12 @@
     {
       "name": "Inbox: approve with the keyboard",
       "ok": true,
-      "detail": "7 → 6 pending"
+      "detail": "8 → 7 pending"
     },
     {
       "name": "History: search the journal by keyboard",
       "ok": true,
-      "detail": "49 rows"
+      "detail": "51 rows"
     },
     {
       "name": "Settings: change an agent's permissions by keyboard; journaled as automated-check",
@@ -189,6 +194,11 @@
       "detail": "Prism is not allowed code work (Settings → Permissions)"
     },
     {
+      "name": "Settings: back up by keyboard; the file is in the data folder and the backup is journaled",
+      "ok": true,
+      "detail": "backup-2026-12-11T04-43-06-391Z.json"
+    },
+    {
       "name": "Focused controls show a visible focus ring",
       "ok": true,
       "detail": "solid"
@@ -196,7 +206,7 @@
     {
       "name": "No event in the check journal is attributed to the Founder",
       "ok": true,
-      "detail": "26 events recorded as automated-check, 0 as Founder"
+      "detail": "27 events recorded as automated-check, 0 as Founder"
     }
   ],
   "axe": {
@@ -216,5 +226,5 @@
     "light/settings": []
   },
   "founderEventsWritten": 0,
-  "automatedCheckEventsWritten": 26
+  "automatedCheckEventsWritten": 27
 }

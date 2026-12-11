@@ -46,6 +46,8 @@ export function describeEvent(state: State, e: JournalEvent): string {
     case 'approval.resolved': return `${who} ${e.payload.decision} “${state.approvals[e.payload.approvalId]?.title ?? e.payload.approvalId}”`;
     case 'message.sent': return `${who}: ${e.payload.message.text}`;
     case 'usage.recorded': return `${actorName(state, 'agent:' + e.payload.agentId)} used ${e.payload.requests} request · $${e.payload.costUsd.toFixed(2)}`;
+    case 'agent.health': return e.payload.status === 'stalled' ? `Watchdog: ${actorName(state, 'agent:' + e.payload.agentId)} stalled. ${e.payload.reason}` : `Watchdog: ${actorName(state, 'agent:' + e.payload.agentId)} is responding again`;
+    case 'backup.created': return `${who} backed up ${e.payload.events} events to ${e.payload.file}`;
     case 'system.paused': return `${who} paused all agents`;
     case 'system.resumed': return `${who} resumed agents`;
     case 'knowledge.access': return `${who} ${e.payload.access === 'read' ? 'connected' : e.payload.access === 'preview' ? 'set to preview only' : 'revoked access to'} the vault “${e.payload.sourceName}” (read-only)`;

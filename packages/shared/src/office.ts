@@ -21,16 +21,23 @@ export interface OfficePlacement {
   carrying: boolean;
   /** Plain-language reason, shown in the bot's panel. */
   reason: string;
+  /** The watchdog found it stalled. */
+  stalled?: boolean;
 }
 
 export const ZONE_LABEL: Record<OfficeZone, string> = {
   desk: 'At their desk', meeting: 'Planning room', review: 'Review table', door: "Founder's door",
-  blocked: 'Help desk (blocked)', lounge: 'Lounge', offline: 'Offline',
+  blocked: 'Help desk (blocked or stalled)', lounge: 'Lounge', offline: 'Offline',
 };
 
 function zoneFor(state: State, agentId: string): Omit<OfficePlacement, 'slot'> {
   const agent = state.agents[agentId];
   if (!agent?.enabled) return { zone: 'offline', carrying: false, reason: 'Disabled in the agent registry.' };
+  const stall = state.stalled?.[agentId];
+  if (stall) {
+    const work = state.taskOrder.map((id) => state.tasks[id]).find((t) => t.assignee === agentId && t.status === 'in_progress');
+    return { zone: 'blocked', taskId: work?.id, carrying: false, stalled: true, reason: `Stalled: ${stall.reason}. The watchdog sent it to the help desk.` };
+  }
   const p = state.presence[agentId];
   const task = p?.taskId ? state.tasks[p.taskId] : undefined;
   const taskId = task?.id;

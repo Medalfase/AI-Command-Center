@@ -36,6 +36,7 @@ export function Settings({ state, command, toast, extra }: { state: State; comma
           {RISKY_KINDS.map((r) => <li key={r.kind}><span className="lock" aria-hidden>🔒</span>{r.label}</li>)}
         </ul>
       </section>
+      <Backups state={state} command={command} toast={toast} />
       {extra}
     </div>
   );
@@ -120,5 +121,40 @@ function AgentPermissions({ state, agentId, index, sources, command, toast }: {
         {!dirty && <span className="muted tiny">Saved{state.scopes?.[agentId] ? '' : ' (default: everything it can do, all projects, no vaults)'}</span>}
       </div>
     </article>
+  );
+}
+
+interface BackupRow { file: string; bytes: number; modified: string }
+
+function Backups({ state, command, toast }: { state: State; command: Cmd; toast: Toast }) {
+  const [list, setList] = useState<BackupRow[]>([]);
+  const [dir, setDir] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const load = () => fetch('/api/backups').then((r) => r.json()).then((d) => { setList(d.backups ?? []); setDir(d.dir); }).catch(() => setList([]));
+  useEffect(() => { load(); }, []);
+  const backup = async () => {
+    setBusy(true);
+    const r = await command({ type: 'backup_now' });
+    setBusy(false);
+    toast(r.ok ? 'Backup saved in the data folder' : r.error, r.ok ? 'ok' : 'error');
+    load();
+  };
+  return (
+    <section className="panel" aria-labelledby="backup-h">
+      <div className="panel-head"><h2 id="backup-h">Backups</h2><span className="muted small">{state.seq} events in the journal</span></div>
+      <p className="muted small">A backup is one file with the whole journal and the settings, plus a checksum. It stays on this Mac in the git-ignored data folder{dir ? <> (<code>{dir.split('/').slice(-2).join('/')}</code>)</> : null}. Restoring never overwrites the journal in use: it builds a new database you can switch to.</p>
+      <div className="perm-actions">
+        <button className="btn btn-primary backup-btn" disabled={busy} onClick={backup}>{busy ? 'Backing up…' : 'Back up now'}</button>
+      </div>
+      {list.length > 0 ? (
+        <ul className="backup-list">
+          {list.slice(0, 8).map((b) => <li key={b.file}><span className="mono small">{b.file}</span><span className="muted tiny">{(b.bytes / 1024).toFixed(0)} KB · {new Date(b.modified).toLocaleString()}</span></li>)}
+        </ul>
+      ) : <p className="muted small">No backups yet.</p>}
+      <details className="restore-help">
+        <summary>How to restore</summary>
+        <p className="small">Stop the app, then run <code>npm run restore -- data/backups/&lt;file&gt; data/restored.db</code>. It checks the file, refuses a damaged one, and builds the new database. Start with <code>ACC_DB=data/restored.db npm run dev</code>.</p>
+      </details>
+    </section>
   );
 }

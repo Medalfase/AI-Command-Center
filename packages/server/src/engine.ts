@@ -39,7 +39,7 @@ const PROGRESS_LINES: Record<WorkKind, string[]> = {
   review: ['Reading through the checklist', 'Checking contrast and focus order', 'Writing up findings'],
 };
 
-export interface EngineOptions { tickMs?: number; rng?: Rng; taskPool?: TaskTemplate[]; log?: (m: string) => void }
+export interface EngineOptions { tickMs?: number; rng?: Rng; taskPool?: TaskTemplate[]; log?: (m: string) => void; stallChance?: number; stallForMs?: number }
 
 interface Candidate { weight: number; agents: string[]; drafts: () => EventDraft[] }
 
@@ -58,11 +58,23 @@ export class SimulationEngine {
     this.#rng = opts.rng ?? Math.random;
     this.#pool = opts.taskPool ?? loadTaskPool();
     this.#log = opts.log ?? (() => {});
+    this.stallChance = opts.stallChance ?? 0;
+    this.stallForMs = opts.stallForMs ?? 75_000;
     this.#unsub = store.subscribe((e) => {
       if (e.type === 'system.paused') this.#stopTimer();
       if (e.type === 'system.resumed' && this.#wanted) this.#startTimer();
     });
   }
+
+  /** Agents the simulation has made go quiet (a simulated crash), until a time. Not journaled: the watchdog must notice. */
+  #silentUntil = new Map<string, number>();
+  /** Chance per step that a working agent goes quiet (0 in tests unless asked for). */
+  stallChance: number;
+  stallForMs: number;
+
+  /** Makes an agent go quiet for a while, as if it had crashed. */
+  simulateStall(agentId: string, ms = this.stallForMs) { this.#silentUntil.set(agentId, Date.now() + ms); }
+  #silent(id: string) { const t = this.#silentUntil.get(id); if (t && t > Date.now()) return true; if (t) this.#silentUntil.delete(id); return false; }
 
   #wanted = false;
   get running() { return this.#timer !== undefined; }
@@ -80,7 +92,11 @@ export class SimulationEngine {
   step(): number {
     const s = this.store.state;
     if (s.paused) return 0;
-    const candidates = this.#candidates(s);
+    if (this.stallChance > 0 && this.#rng() < this.stallChance) {
+      const working = s.taskOrder.map((id) => s.tasks[id]).filter((t) => t.status === 'in_progress' && t.assignee && !this.#silent(t.assignee));
+      if (working.length) this.simulateStall(this.#pickOne(working).assignee!);
+    }
+    const candidates = this.#candidates(s).filter((c) => !c.agents.some((id) => this.#silent(id)));
     if (!candidates.length) return this.#commit(this.#settle(s, new Set()));
     const pick = this.#weighted(candidates);
     const drafts = pick.drafts();
@@ -108,7 +124,7 @@ export class SimulationEngine {
     const out: EventDraft[] = [];
     for (const id of s.agentOrder) {
       const a = s.agents[id];
-      if (!a.enabled || a.source !== 'simulated' || involved.has(id)) continue;
+      if (!a.enabled || a.source !== 'simulated' || involved.has(id) || this.#silent(id)) continue;
       const p = s.presence[id];
       const working = Object.values(s.tasks).find((t) => t.assignee === id && t.status === 'in_progress');
       if (working) continue;
